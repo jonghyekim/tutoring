@@ -1,0 +1,129 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function hasValidRole() {
+      return request.resource.data.role == null ||
+          request.resource.data.role in ['tutor', 'tutee'];
+    }
+
+    function isClassMember(classId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/classes/$(classId)/members/$(request.auth.uid));
+    }
+
+    function isClassTutor(classId) {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/classes/$(classId)).data.tutorId ==
+          request.auth.uid;
+    }
+
+    function isPublishedNote(classId, noteId) {
+      return get(
+        /databases/$(database)/documents/classes/$(classId)/notes/$(noteId)
+      ).data.status == 'published';
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && hasValidRole();
+      allow delete: if false;
+
+      match /classMemberships/{classId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          request.resource.data.classId == classId &&
+          request.resource.data.role in ['tutor', 'tutee'] &&
+          existsAfter(/databases/$(database)/documents/classes/$(classId));
+        allow update: if isOwner(uid) &&
+          request.resource.data.classId == classId;
+        allow delete: if isOwner(uid);
+      }
+
+      match /annotations/{annotationId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          request.resource.data.userId == uid &&
+          request.resource.data.classId is string &&
+          request.resource.data.noteId is string &&
+          request.resource.data.type in ['highlight', 'memo', 'bookmark'] &&
+          isClassMember(request.resource.data.classId) &&
+          isPublishedNote(
+            request.resource.data.classId,
+            request.resource.data.noteId
+          );
+        allow update: if isOwner(uid) &&
+          resource.data.userId == uid &&
+          request.resource.data.userId == uid &&
+          request.resource.data.classId == resource.data.classId &&
+          request.resource.data.noteId == resource.data.noteId &&
+          request.resource.data.type == resource.data.type &&
+          isClassMember(resource.data.classId) &&
+          isPublishedNote(resource.data.classId, resource.data.noteId);
+        allow delete: if isOwner(uid) && resource.data.userId == uid;
+      }
+    }
+
+    match /classes/{classId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() &&
+        request.resource.data.tutorId == request.auth.uid &&
+        request.resource.data.memberCount == 1 &&
+        request.resource.data.inviteCode is string;
+      allow update: if isSignedIn() && (
+        resource.data.tutorId == request.auth.uid ||
+        (
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['memberCount', 'updatedAt']) &&
+          request.resource.data.memberCount == resource.data.memberCount + 1
+        )
+      );
+      allow delete: if isSignedIn() && resource.data.tutorId == request.auth.uid;
+
+      match /members/{uid} {
+        allow read: if isSignedIn();
+        allow create: if isOwner(uid) &&
+          request.resource.data.uid == uid &&
+          request.resource.data.role in ['tutor', 'tutee'] &&
+          existsAfter(/databases/$(database)/documents/classes/$(classId));
+        allow update, delete: if isOwner(uid) ||
+          get(/databases/$(database)/documents/classes/$(classId)).data.tutorId ==
+            request.auth.uid;
+      }
+
+
+      match /notes/{noteId} {
+        allow read: if isClassTutor(classId) ||
+          (isClassMember(classId) && resource.data.status == 'published');
+        allow create: if isClassTutor(classId) &&
+          request.resource.data.classId == classId &&
+          request.resource.data.authorId == request.auth.uid &&
+          request.resource.data.status in ['draft', 'published'];
+        allow update: if isClassTutor(classId) &&
+          request.resource.data.classId == classId &&
+          request.resource.data.authorId == resource.data.authorId &&
+          request.resource.data.status in ['draft', 'published'];
+        allow delete: if isClassTutor(classId);
+
+        match /blocks/{blockId} {
+          allow read: if isClassTutor(classId) ||
+            (isClassMember(classId) && isPublishedNote(classId, noteId));
+          allow create, update: if isClassTutor(classId) &&
+            request.resource.data.noteId == noteId &&
+            request.resource.data.type in [
+              'heading', 'paragraph', 'code', 'image', 'quote', 'callout', 'quiz'
+            ];
+          allow delete: if isClassTutor(classId);
+        }
+      }
+    }
+  }
+}
