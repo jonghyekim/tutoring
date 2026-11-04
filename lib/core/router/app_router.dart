@@ -1,0 +1,73 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:tutoring/core/router/app_routes.dart';
+import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
+import 'package:tutoring/features/auth/presentation/screens/login_screen.dart';
+import 'package:tutoring/features/auth/presentation/screens/onboarding_screen.dart';
+import 'package:tutoring/features/auth/presentation/screens/register_screen.dart';
+import 'package:tutoring/features/auth/presentation/screens/role_selection_screen.dart';
+import 'package:tutoring/features/classes/presentation/screens/class_home_screen.dart';
+import 'package:tutoring/features/home/presentation/home_screen.dart';
+import 'package:tutoring/features/notes/presentation/screens/note_reader_screen.dart';
+import 'package:tutoring/features/notes/presentation/screens/notes_list_screen.dart';
+
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final router = GoRouter(
+    initialLocation: AppRoutes.onboarding,
+    redirect: (context, state) {
+      final authState = ref.read(authStateProvider);
+      final user = authState.asData?.value;
+      final protected = state.matchedLocation == AppRoutes.home ||
+          state.matchedLocation == AppRoutes.roleSelection ||
+          state.matchedLocation.startsWith('/classes/');
+      if (protected && user == null && !authState.isLoading) {
+        return AppRoutes.login;
+      }
+      return null;
+    },
+    routes: [
+      GoRoute(
+        path: AppRoutes.onboarding,
+        builder: (_, _) => const OnboardingScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.login,
+        builder: (_, _) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.register,
+        builder: (_, _) => const StudyTogetherRegisterScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.roleSelection,
+        builder: (_, _) => const RoleSelectionScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.home,
+        builder: (_, _) => const HomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.classPath,
+        builder: (_, state) => ClassHomeScreen(
+          classId: state.pathParameters['classId']!,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.classNotesPath,
+        builder: (_, state) => NotesListScreen(
+          classId: state.pathParameters['classId']!,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.noteReaderPath,
+        builder: (_, state) => NoteReaderScreen(
+          classId: state.pathParameters['classId']!,
+          noteId: state.pathParameters['noteId']!,
+        ),
+      ),
+    ],
+  );
+  ref.listen(authStateProvider, (_, _) => router.refresh());
+  ref.onDispose(router.dispose);
+  return router;
+});

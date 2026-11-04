@@ -1,43 +1,26 @@
 {
   "project_info": {
-    "project_number": "315425349169",
-    "project_id": "moapp-tutoring",
-    "storage_bucket": "moapp-tutoring.firebasestorage.app"
+    "project_number": "253763467877",
+    "project_id": "tugether-a3dea",
+    "storage_bucket": "tugether-a3dea.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:315425349169:android:38a631d1ecc6f53fb8bf10",
+        "mobilesdk_app_id": "1:253763467877:android:d99af875ef08928b06648c",
         "android_client_info": {
           "package_name": "com.example.tutoring"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "315425349169-b6lcpiv11da03bi23uh62i51tk5jndob.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDrQy5LHgL6NgYH3lxiN8p6MPi-gkwm1_A"
+          "current_key": "AIzaSyCyZbHaMvWfL0rlwhPPyy9P7fnlpVYbM8U"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "315425349169-b6lcpiv11da03bi23uh62i51tk5jndob.apps.googleusercontent.com",
-              "client_type": 3
-            },
-            {
-              "client_id": "315425349169-lvisjup7rj5qvmd1krglca713a88dirr.apps.googleusercontent.com",
-              "client_type": 2,
-              "ios_info": {
-                "bundle_id": "com.example.tutoring"
-              }
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     }

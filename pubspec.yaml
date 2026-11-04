@@ -41,13 +41,15 @@ dependencies:
   # `flutter pub upgrade` 로 올리지 마세요.
   firebase_core: ^4.0.0
   firebase_auth: '>=6.0.0 <6.3.0' # 6.3.0 부터 iOS 코드가 Flutter 3.35 이상 필요
-  firebase_ui_auth: 3.0.0 # 3.0.1 은 firebase_ui_shared 1.4.2 를 요구함
-  firebase_ui_oauth: 2.0.0 # 2.0.1 은 Flutter 3.29 에서 컴파일되지 않음
-  firebase_ui_oauth_google: 2.0.0
-  firebase_ui_shared: 1.4.1 # 1.4.2 는 Flutter 3.29 에서 컴파일되지 않음
+  firebase_ui_auth: 3.0.0
+  firebase_ui_oauth: 2.0.0
+  firebase_ui_shared: 1.4.1
   firebase_ui_localizations: 2.0.0
   google_sign_in: ^6.3.0 # 7.x 는 API 가 완전히 바뀜
   go_router: ^17.0.0
+  cloud_firestore: ^6.0.0
+  flutter_riverpod: ^2.6.1
+  flutter_svg: ^2.2.0
 
 dev_dependencies:
   flutter_test:
@@ -71,11 +73,10 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # firebase_ui_auth 의 ProfileScreen 이 소셜 로그인 아이콘을 그릴 때 쓰는 폰트입니다.
-  fonts:
-    - family: SocialIcons
-      fonts:
-        - asset: packages/firebase_ui_auth/fonts/SocialIcons.ttf
+  assets:
+    - assets/images/auth/
+    - assets/images/home/
+    - assets/images/classes/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

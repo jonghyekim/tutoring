@@ -2,22 +2,18 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CLIENT_ID</key>
-	<string>315425349169-lvisjup7rj5qvmd1krglca713a88dirr.apps.googleusercontent.com</string>
-	<key>REVERSED_CLIENT_ID</key>
-	<string>com.googleusercontent.apps.315425349169-lvisjup7rj5qvmd1krglca713a88dirr</string>
 	<key>API_KEY</key>
-	<string>AIzaSyCJy90j4PfTwY-EGf0DkWtAgW-EB6UXz7E</string>
+	<string>AIzaSyBVaRDpoQPFw7FXRkB9ruSlZO1mWsksc3I</string>
 	<key>GCM_SENDER_ID</key>
-	<string>315425349169</string>
+	<string>253763467877</string>
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
 	<string>com.example.tutoring</string>
 	<key>PROJECT_ID</key>
-	<string>moapp-tutoring</string>
+	<string>tugether-a3dea</string>
 	<key>STORAGE_BUCKET</key>
-	<string>moapp-tutoring.firebasestorage.app</string>
+	<string>tugether-a3dea.firebasestorage.app</string>
 	<key>IS_ADS_ENABLED</key>
 	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
@@ -29,6 +25,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:315425349169:ios:7dfcafe85103e4eab8bf10</string>
+	<string>1:253763467877:ios:a4f7dbdaede0c3ca06648c</string>
 </dict>
 </plist>

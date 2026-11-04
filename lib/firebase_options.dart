@@ -44,37 +44,35 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyBNjUGFzxFeIPNCygcg1pQpRY57QC90Yz8',
-    appId: '1:315425349169:web:05301ae9a107a592b8bf10',
-    messagingSenderId: '315425349169',
-    projectId: 'moapp-tutoring',
-    authDomain: 'moapp-tutoring.firebaseapp.com',
-    storageBucket: 'moapp-tutoring.firebasestorage.app',
+    apiKey: 'AIzaSyBQBNExvjpRLb6dAok3H22A9LHHGnmYY78',
+    appId: '1:253763467877:web:a03fe27cf4ccb0b306648c',
+    messagingSenderId: '253763467877',
+    projectId: 'tugether-a3dea',
+    authDomain: 'tugether-a3dea.firebaseapp.com',
+    storageBucket: 'tugether-a3dea.firebasestorage.app',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDrQy5LHgL6NgYH3lxiN8p6MPi-gkwm1_A',
-    appId: '1:315425349169:android:38a631d1ecc6f53fb8bf10',
-    messagingSenderId: '315425349169',
-    projectId: 'moapp-tutoring',
-    storageBucket: 'moapp-tutoring.firebasestorage.app',
+    apiKey: 'AIzaSyCyZbHaMvWfL0rlwhPPyy9P7fnlpVYbM8U',
+    appId: '1:253763467877:android:d99af875ef08928b06648c',
+    messagingSenderId: '253763467877',
+    projectId: 'tugether-a3dea',
+    storageBucket: 'tugether-a3dea.firebasestorage.app',
   );
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyCJy90j4PfTwY-EGf0DkWtAgW-EB6UXz7E',
-    appId: '1:315425349169:ios:7dfcafe85103e4eab8bf10',
-    messagingSenderId: '315425349169',
-    projectId: 'moapp-tutoring',
-    storageBucket: 'moapp-tutoring.firebasestorage.app',
-    iosClientId: '315425349169-lvisjup7rj5qvmd1krglca713a88dirr.apps.googleusercontent.com',
+    apiKey: 'AIzaSyBVaRDpoQPFw7FXRkB9ruSlZO1mWsksc3I',
+    appId: '1:253763467877:ios:a4f7dbdaede0c3ca06648c',
+    messagingSenderId: '253763467877',
+    projectId: 'tugether-a3dea',
+    storageBucket: 'tugether-a3dea.firebasestorage.app',
     iosBundleId: 'com.example.tutoring',
   );
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyCJy90j4PfTwY-EGf0DkWtAgW-EB6UXz7E',
-    appId: '1:315425349169:ios:7dfcafe85103e4eab8bf10',
-    messagingSenderId: '315425349169',
-    projectId: 'moapp-tutoring',
-    storageBucket: 'moapp-tutoring.firebasestorage.app',
-    iosClientId: '315425349169-lvisjup7rj5qvmd1krglca713a88dirr.apps.googleusercontent.com',
+    apiKey: 'AIzaSyBVaRDpoQPFw7FXRkB9ruSlZO1mWsksc3I',
+    appId: '1:253763467877:ios:a4f7dbdaede0c3ca06648c',
+    messagingSenderId: '253763467877',
+    projectId: 'tugether-a3dea',
+    storageBucket: 'tugether-a3dea.firebasestorage.app',
     iosBundleId: 'com.example.tutoring',
   );
 }

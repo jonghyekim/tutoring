@@ -1,1 +1,63 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"moapp-tutoring","appId":"1:315425349169:android:38a631d1ecc6f53fb8bf10","fileOutput":"android/app/google-services.json"}},"ios":{"default":{"projectId":"moapp-tutoring","appId":"1:315425349169:ios:7dfcafe85103e4eab8bf10","uploadDebugSymbols":false,"fileOutput":"ios/Runner/GoogleService-Info.plist"}},"macos":{"default":{"projectId":"moapp-tutoring","appId":"1:315425349169:ios:7dfcafe85103e4eab8bf10","uploadDebugSymbols":false,"fileOutput":"macos/Runner/GoogleService-Info.plist"}},"dart":{"lib/firebase_options.dart":{"projectId":"moapp-tutoring","configurations":{"android":"1:315425349169:android:38a631d1ecc6f53fb8bf10","ios":"1:315425349169:ios:7dfcafe85103e4eab8bf10","macos":"1:315425349169:ios:7dfcafe85103e4eab8bf10","web":"1:315425349169:web:05301ae9a107a592b8bf10"}}}}}}
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
+  "auth": {
+    "providers": {
+      "emailPassword": true
+    }
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "tugether-a3dea",
+          "appId": "1:253763467877:android:d99af875ef08928b06648c",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "tugether-a3dea",
+          "appId": "1:253763467877:ios:a4f7dbdaede0c3ca06648c",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "macos": {
+        "default": {
+          "projectId": "tugether-a3dea",
+          "appId": "1:253763467877:ios:a4f7dbdaede0c3ca06648c",
+          "uploadDebugSymbols": false,
+          "fileOutput": "macos/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "tugether-a3dea",
+          "configurations": {
+            "android": "1:253763467877:android:d99af875ef08928b06648c",
+            "ios": "1:253763467877:ios:a4f7dbdaede0c3ca06648c",
+            "macos": "1:253763467877:ios:a4f7dbdaede0c3ca06648c",
+            "web": "1:253763467877:web:a03fe27cf4ccb0b306648c"
+          }
+        }
+      }
+    }
+  }
+}
