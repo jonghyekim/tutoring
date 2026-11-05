@@ -13,14 +13,20 @@ The currently implemented Figma flow includes:
 7. Responsive student class home and class drawer
 8. Real-time published notes list and block-based note reader
 9. User-owned memo, paragraph highlight, and bookmark annotations
+10. Role-aware tutor class home and note management
+11. Local-state Tutor Note Editor with batched Note/Block/Quick Check writes
+12. Tutor Quiz list and local-state multi-question Quiz Editor
+13. Draft/published Quiz lifecycle and Note-to-Quiz question references
+14. Tutee Quiz sessions with immediate client-side feedback
+15. User-owned QuizAttempt history and interactive Note Quick Checks
 
 The home watches the signed-in user's `classMemberships` stream through the domain
 `ClassRepository` contract. Creating a class and joining by invite code update the
 class, member, and user membership documents atomically.
 
-Tutor note authoring, quiz submission/scoring, review, class settings, and MY
-features remain extension points for later iterations. Quick Check blocks are
-currently presentation-only placeholders.
+Quiz submission/scoring, attempts, review, class settings, and MY features remain
+extension points for later iterations. Tutor-authored Quick Check content is
+displayed in the reader, but solving and grading remain disabled.
 
 ## Dependency direction
 
@@ -88,13 +94,56 @@ identical to memo and highlight records. Paragraph highlighting stores both the
 full selected text and offsets so a future selection UI does not require a schema
 migration.
 
+The note editor keeps metadata, blocks, order, dirty state, and Quick Check drafts in
+a Riverpod `StateNotifier`. Firestore is written only when Save/Publish is chosen.
+An inline Quick Check is created with the note, while a reference to an existing
+quiz is never copied, overwritten, or deleted by note persistence. A quiz block
+stores only `quizId` and `questionId`; the latest question body lives under:
+
+```text
+classes/{classId}/quizzes/{quizId}/questions/{questionId}
+```
+
+The Quiz Editor follows the same boundary: `QuizEditorController` owns unsaved
+local state, `QuizRepository` is the domain contract, and
+`QuizRemoteDataSource` writes a quiz plus all of its questions atomically with a
+Firestore `WriteBatch`. Quiz and question collections are:
+
+```text
+classes/{classId}/quizzes/{quizId}
+classes/{classId}/quizzes/{quizId}/questions/{questionId}
+```
+
+`QuizStatus` and `QuizQuestionType` are the serialization authorities. Quiz
+questions currently support `multipleChoice` only; a published quiz requires at
+least one complete question with four choices, one answer, and an explanation.
+
+Tutee answers remain in `QuizSessionController` local state while a quiz is in
+progress. The controller grades against `QuizQuestion.correctOptionIndex` and
+writes one immutable attempt only after the final answer. A one-question Note
+Quick Check uses the same controller and question entity, but stores its attempt
+immediately after checking the answer. Attempt history is user-owned:
+
+```text
+users/{uid}/quizAttempts/{attemptId}
+```
+
+`QuizAttemptRepository` is separate from `QuizRepository`: the former owns a
+learner's repeated results, while the latter owns tutor-authored source content.
+Presentation code does not import Firestore and every retry creates a new attempt
+document instead of overwriting an earlier result.
+
+Publishing only changes the shared note's `NoteStatus`. The existing tutee
+`watchPublishedNotes` stream therefore adds and removes the note automatically.
+Tutor edits and deletes never write to `users/{uid}/annotations`.
+
 ## Next implementation slices
 
 Recommended order:
 
 1. Firestore rules emulator tests
-2. Tutor note authoring/editor and publishing workflow
-3. Quiz attempts, scoring, and review generation
+2. Review generation from incorrect answers
+3. Tutor-side quiz analytics
 4. Class settings, member management, and MY screen
 
 Introduce UseCase classes only for operations with rules spanning repositories,

@@ -54,7 +54,10 @@ service cloud.firestore {
           request.resource.data.userId == uid &&
           request.resource.data.classId is string &&
           request.resource.data.noteId is string &&
-          request.resource.data.type in ['highlight', 'memo', 'bookmark'] &&
+          request.resource.data.type in [
+            'highlight', 'memo', 'bookmark', 'drawing',
+            'freehandHighlight', 'text'
+          ] &&
           isClassMember(request.resource.data.classId) &&
           isPublishedNote(
             request.resource.data.classId,
@@ -69,6 +72,31 @@ service cloud.firestore {
           isClassMember(resource.data.classId) &&
           isPublishedNote(resource.data.classId, resource.data.noteId);
         allow delete: if isOwner(uid) && resource.data.userId == uid;
+      }
+
+      match /quizAttempts/{attemptId} {
+        allow read: if isOwner(uid) || isClassTutor(resource.data.classId);
+        allow create: if isOwner(uid) &&
+          request.resource.data.id == attemptId &&
+          request.resource.data.userId == uid &&
+          request.resource.data.classId is string &&
+          request.resource.data.quizId is string &&
+          request.resource.data.startedAt is timestamp &&
+          request.resource.data.completedAt is timestamp &&
+          request.resource.data.totalQuestions is int &&
+          request.resource.data.totalQuestions > 0 &&
+          request.resource.data.correctCount is int &&
+          request.resource.data.correctCount >= 0 &&
+          request.resource.data.correctCount <=
+            request.resource.data.totalQuestions &&
+          request.resource.data.answers is list &&
+          request.resource.data.answers.size() ==
+            request.resource.data.totalQuestions &&
+          isClassMember(request.resource.data.classId) &&
+          get(
+            /databases/$(database)/documents/classes/$(request.resource.data.classId)/quizzes/$(request.resource.data.quizId)
+          ).data.status == 'published';
+        allow update, delete: if false;
       }
     }
 
@@ -119,8 +147,52 @@ service cloud.firestore {
           allow create, update: if isClassTutor(classId) &&
             request.resource.data.noteId == noteId &&
             request.resource.data.type in [
-              'heading', 'paragraph', 'code', 'image', 'quote', 'callout', 'quiz'
+              'heading', 'heading2', 'heading3', 'paragraph', 'code',
+              'image', 'quote', 'callout', 'quiz'
             ];
+          allow delete: if isClassTutor(classId);
+        }
+      }
+
+      match /quizzes/{quizId} {
+        allow read: if isClassTutor(classId) ||
+          (isClassMember(classId) &&
+            resource.data.status == 'published');
+        allow create: if isClassTutor(classId) &&
+          request.resource.data.classId == classId &&
+          request.resource.data.createdBy == request.auth.uid &&
+          request.resource.data.title is string &&
+          request.resource.data.status in ['draft', 'published'];
+        allow update: if isClassTutor(classId) &&
+          request.resource.data.classId == classId &&
+          request.resource.data.createdBy == resource.data.createdBy &&
+          request.resource.data.status in ['draft', 'published'];
+        allow delete: if isClassTutor(classId);
+
+        match /questions/{questionId} {
+          allow read: if isClassTutor(classId) ||
+            (isClassMember(classId) &&
+              get(
+                /databases/$(database)/documents/classes/$(classId)/quizzes/$(quizId)
+              ).data.status == 'published');
+          allow create, update: if isClassTutor(classId) &&
+            request.resource.data.quizId == quizId &&
+            request.resource.data.type == 'multipleChoice' &&
+            request.resource.data.prompt is string &&
+            request.resource.data.options is list &&
+            request.resource.data.options.size() == 4 &&
+            request.resource.data.correctOptionIndex is int &&
+            request.resource.data.explanation is string &&
+            request.resource.data.order is int &&
+            (
+              getAfter(
+                /databases/$(database)/documents/classes/$(classId)/quizzes/$(quizId)
+              ).data.status == 'draft' ||
+              (
+                request.resource.data.correctOptionIndex >= 0 &&
+                request.resource.data.correctOptionIndex < 4
+              )
+            );
           allow delete: if isClassTutor(classId);
         }
       }

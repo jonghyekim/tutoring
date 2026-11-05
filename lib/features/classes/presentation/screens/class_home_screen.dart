@@ -4,10 +4,13 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/features/auth/domain/entities/user_role.dart';
+import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/classes/domain/entities/study_class.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/notes/domain/entities/study_note.dart';
 import 'package:tutoring/features/notes/presentation/controllers/note_providers.dart';
+import 'package:tutoring/features/classes/presentation/screens/tutor_class_home_screen.dart';
 
 const _classAssetRoot = 'assets/images/classes';
 
@@ -18,8 +21,17 @@ class ClassHomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authStateProvider).asData?.value;
+    final profile = user == null ? null : ref.watch(userProfileProvider(user.uid));
+    final role = profile?.asData?.value?.role;
     final studyClass = ref.watch(studyClassProvider(classId));
     final notes = ref.watch(publishedNotesProvider(classId));
+    if (profile?.isLoading ?? false) {
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(child: CircularProgressIndicator(color: AppColors.coral)),
+      );
+    }
     return studyClass.when(
       loading: () => const Scaffold(
         backgroundColor: AppColors.background,
@@ -40,7 +52,9 @@ class ClassHomeScreen extends ConsumerWidget {
               backgroundColor: AppColors.background,
               body: Center(child: Text('클래스를 찾을 수 없어요.')),
             )
-          : _ClassHomeContent(studyClass: value, notes: notes),
+          : role == UserRole.tutor && user?.uid == value.tutorId
+              ? TutorClassHomeScreen(studyClass: value)
+              : _ClassHomeContent(studyClass: value, notes: notes),
     );
   }
 }
@@ -78,7 +92,7 @@ class _ClassHomeContent extends StatelessWidget {
                         classId: studyClass.id,
                         notes: notes,
                       );
-                      final tasks = const _ActivityTasks();
+                      final tasks = _ActivityTasks(classId: studyClass.id);
                       if (compact) {
                         return Column(
                           children: [
@@ -423,7 +437,9 @@ class _NoteRow extends StatelessWidget {
 }
 
 class _ActivityTasks extends StatelessWidget {
-  const _ActivityTasks();
+  const _ActivityTasks({required this.classId});
+
+  final String classId;
 
   @override
   Widget build(BuildContext context) {
@@ -435,9 +451,9 @@ class _ActivityTasks extends StatelessWidget {
         _TaskCard(
           asset: '$_classAssetRoot/quiz.svg',
           label: '퀴즈',
-          text: '새 학습 퀴즈를 준비 중이에요.',
+          text: '배운 내용을 퀴즈로 확인해보세요.',
           color: AppColors.coral,
-          onTap: () => _message(context, '퀴즈 기능은 다음 단계에서 연결할게요.'),
+          onTap: () => context.push(AppRoutes.tuteeQuizzes(classId)),
         ),
         const SizedBox(height: 14),
         _TaskCard(
@@ -624,7 +640,10 @@ class _ClassDrawer extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.quiz_outlined),
                 title: const Text('퀴즈'),
-                onTap: () => _message(context, '퀴즈 기능은 다음 단계에서 연결할게요.'),
+                onTap: () {
+                  Navigator.pop(context);
+                  context.push(AppRoutes.tuteeQuizzes(studyClass.id));
+                },
               ),
               const Spacer(),
               Container(
