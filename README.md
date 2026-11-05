@@ -41,16 +41,16 @@ For manual development fixtures, [tool/seed_notes.md](tool/seed_notes.md) remain
 available, but normal note creation now happens in the Tutor Note Editor.
 
 
-##구현 상황
+## 구현 상황
 
-###계정 및 인증
+### 계정 및 인증
 - 이메일 회원가입·로그인
 - Google 로그인
 - Tutor / Tutee 역할 선택
 - Firebase 프로젝트 tugether-a3dea 연결
 - Flutter Web 로그인 지원
   
-###클래스
+### 클래스
 - Tutor 클래스 생성
 - 클래스 참여 코드 생성
 - Tutee가 코드로 클래스 참여
@@ -59,7 +59,7 @@ available, but normal note creation now happens in the Tutor Note Editor.
 - Tutor 클래스 대시보드
 - 학생별 퀴즈 완료 횟수, 최근 학습 시간, 정답 현황 표시
 
-###Tutor 노트
+### Tutor 노트
 - 노트 생성·수정·삭제
 - Draft 저장, 게시, 게시 취소
 - Notion 형태의 자유로운 블록 편집
@@ -68,7 +68,7 @@ available, but normal note creation now happens in the Tutor Note Editor.
 - 기존 블록 수정 시 Block ID 유지
 - 노트 PDF 내보내기
   
-###Tutee 노트 Reader
+### Tutee 노트 Reader
 - 게시된 노트 목록 및 읽기
 - Memo
 - 문단 Highlight
@@ -78,7 +78,7 @@ available, but normal note creation now happens in the Tutor Note Editor.
 - 필기 실행 취소·다시 실행
 - 기존 노트 콘텐츠와 개인 Annotation 분리 저장
   
-###Tutor Quiz
+### Tutor Quiz
 - 퀴즈 목록
 - 새 퀴즈 생성·수정·삭제
 - Draft 저장
@@ -91,7 +91,7 @@ available, but normal note creation now happens in the Tutor Note Editor.
 - 초안·게시 노트 모두 선택 가능
 - 제목·본문·코드·콜아웃 블록을 관련 학습 위치로 연결
 
-###Tutee Quiz
+### Tutee Quiz
 - 게시된 퀴즈 목록
 - 아직 안 푼 퀴즈와 완료 퀴즈 구분
 - 문제별 답 선택
@@ -103,14 +103,14 @@ available, but normal note creation now happens in the Tutor Note Editor.
 - 각 풀이를 별도 QuizAttempt로 저장
 - 최근 Attempt를 기준으로 완료 상태 표시
   
-###Quick Check
+### Quick Check
 - Note 안의 Quiz Block이 실제 Quiz Question 참조
 - 별도 문제 복사 없이 quizId, questionId만 저장
 - Tutor Quiz의 최신 문제 내용 사용
 - Note Reader에서 직접 풀이
 - 정답 확인·Feedback·Attempt 저장
   
-###오답 관련 노트 이동
+### 오답 관련 노트 이동
 - 오답이고 relatedNoteId가 있을 때만 관련 노트 보기 표시
 - 기존 Note Reader로 이동
 - targetBlockId를 query parameter로 전달
@@ -121,7 +121,7 @@ available, but normal note creation now happens in the Tutor Note Editor.
 - Quick Check에서도 동일하게 동작
 - 이동 후에도 Memo·Highlight·Bookmark·필기 유지
   
-###Firestore
+### Firestore
 - Quiz:
   - classes/{classId}/quizzes/{quizId}
   - classes/{classId}/quizzes/{quizId}/questions/{questionId}
