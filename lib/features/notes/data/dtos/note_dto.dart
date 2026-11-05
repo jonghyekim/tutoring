@@ -63,4 +63,29 @@ class NoteDto {
     updatedAt: updatedAt,
     publishedAt: publishedAt,
   );
+
+  factory NoteDto.fromDomain(StudyNote note) => NoteDto(
+    id: note.id,
+    classId: note.classId,
+    title: note.title,
+    summary: note.summary,
+    week: note.week,
+    authorId: note.authorId,
+    status: note.status.firestoreValue,
+    createdAt: note.createdAt,
+    updatedAt: note.updatedAt,
+    publishedAt: note.publishedAt,
+  );
+
+  Map<String, Object?> toFirestore() => {
+    'classId': classId,
+    'title': title,
+    'summary': summary,
+    'week': week,
+    'authorId': authorId,
+    'status': status,
+    'createdAt': Timestamp.fromDate(createdAt),
+    'updatedAt': Timestamp.fromDate(updatedAt),
+    'publishedAt': publishedAt == null ? null : Timestamp.fromDate(publishedAt!),
+  };
 }

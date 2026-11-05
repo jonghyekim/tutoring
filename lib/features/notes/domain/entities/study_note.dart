@@ -26,7 +26,33 @@ class StudyNote {
   final DateTime? publishedAt;
 
   String get weekLabel => 'W${week.toString().padLeft(2, '0')}';
+
+  StudyNote copyWith({
+    String? id,
+    String? classId,
+    String? title,
+    String? summary,
+    int? week,
+    String? authorId,
+    NoteStatus? status,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    DateTime? publishedAt,
+    bool clearPublishedAt = false,
+  }) => StudyNote(
+    id: id ?? this.id,
+    classId: classId ?? this.classId,
+    title: title ?? this.title,
+    summary: summary ?? this.summary,
+    week: week ?? this.week,
+    authorId: authorId ?? this.authorId,
+    status: status ?? this.status,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    publishedAt: clearPublishedAt ? null : publishedAt ?? this.publishedAt,
+  );
 }
+
 
 List<StudyNote> publishedNotes(Iterable<StudyNote> notes) => notes
     .where((note) => note.status == NoteStatus.published)

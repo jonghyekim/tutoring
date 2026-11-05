@@ -47,6 +47,10 @@ class FirestoreAnnotationRepository implements AnnotationRepository {
       _remoteDataSource.updateAnnotation(annotation);
 
   @override
+  Future<void> saveAnnotation(StudyAnnotation annotation) =>
+      _remoteDataSource.saveAnnotation(annotation);
+
+  @override
   Future<void> deleteAnnotation({
     required String userId,
     required String annotationId,

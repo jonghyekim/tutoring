@@ -1,5 +1,7 @@
 enum NoteBlockType {
   heading('heading'),
+  heading2('heading2'),
+  heading3('heading3'),
   paragraph('paragraph'),
   code('code'),
   image('image'),
@@ -13,6 +15,8 @@ enum NoteBlockType {
 
   static NoteBlockType fromFirestore(String? value) => switch (value) {
     'heading' => NoteBlockType.heading,
+    'heading2' => NoteBlockType.heading2,
+    'heading3' => NoteBlockType.heading3,
     'code' => NoteBlockType.code,
     'image' => NoteBlockType.image,
     'quote' => NoteBlockType.quote,
@@ -30,6 +34,8 @@ class NoteBlock {
     required this.order,
     required this.content,
     required this.language,
+    this.quizId,
+    this.questionId,
   });
 
   final String id;
@@ -38,4 +44,26 @@ class NoteBlock {
   final int order;
   final String content;
   final String? language;
+  final String? quizId;
+  final String? questionId;
+
+  NoteBlock copyWith({
+    String? id,
+    String? noteId,
+    NoteBlockType? type,
+    int? order,
+    String? content,
+    String? language,
+    String? quizId,
+    String? questionId,
+  }) => NoteBlock(
+    id: id ?? this.id,
+    noteId: noteId ?? this.noteId,
+    type: type ?? this.type,
+    order: order ?? this.order,
+    content: content ?? this.content,
+    language: language ?? this.language,
+    quizId: quizId ?? this.quizId,
+    questionId: questionId ?? this.questionId,
+  );
 }

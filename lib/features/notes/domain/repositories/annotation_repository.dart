@@ -20,6 +20,8 @@ abstract interface class AnnotationRepository {
 
   Future<void> updateAnnotation(StudyAnnotation annotation);
 
+  Future<void> saveAnnotation(StudyAnnotation annotation);
+
   Future<void> deleteAnnotation({
     required String userId,
     required String annotationId,

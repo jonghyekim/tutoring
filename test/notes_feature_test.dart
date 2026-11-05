@@ -187,4 +187,14 @@ class _FakeAnnotationRepository implements AnnotationRepository {
     final index = items.indexWhere((item) => item.id == annotation.id);
     if (index >= 0) items[index] = annotation;
   }
+
+  @override
+  Future<void> saveAnnotation(StudyAnnotation annotation) async {
+    final index = items.indexWhere((item) => item.id == annotation.id);
+    if (index >= 0) {
+      items[index] = annotation;
+    } else {
+      items.add(annotation);
+    }
+  }
 }

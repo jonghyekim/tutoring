@@ -69,6 +69,14 @@ class AnnotationRemoteDataSource {
     });
   }
 
+  Future<void> saveAnnotation(StudyAnnotation annotation) {
+    final dto = AnnotationDto.fromDomain(annotation);
+    return _annotations(annotation.userId).doc(annotation.id).set(
+      dto.toFirestore(),
+      SetOptions(merge: true),
+    );
+  }
+
   Future<void> deleteAnnotation({
     required String userId,
     required String annotationId,

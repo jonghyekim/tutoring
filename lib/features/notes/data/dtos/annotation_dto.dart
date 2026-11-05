@@ -15,6 +15,9 @@ class AnnotationDto {
     required this.endOffset,
     required this.createdAt,
     required this.updatedAt,
+    this.strokes = const <AnnotationStroke>[],
+    this.positionX,
+    this.positionY,
   });
 
   final String id;
@@ -29,6 +32,9 @@ class AnnotationDto {
   final int? endOffset;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final List<AnnotationStroke> strokes;
+  final double? positionX;
+  final double? positionY;
 
   factory AnnotationDto.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> snapshot,
@@ -53,6 +59,9 @@ class AnnotationDto {
       endOffset: (data['endOffset'] as num?)?.toInt(),
       createdAt: createdAt ?? DateTime.fromMillisecondsSinceEpoch(0),
       updatedAt: updatedAt ?? createdAt ?? DateTime.fromMillisecondsSinceEpoch(0),
+      strokes: _strokesFromMap(data['strokes']),
+      positionX: (data['positionX'] as num?)?.toDouble(),
+      positionY: (data['positionY'] as num?)?.toDouble(),
     );
   }
 
@@ -68,6 +77,19 @@ class AnnotationDto {
     'endOffset': endOffset,
     'createdAt': Timestamp.fromDate(createdAt),
     'updatedAt': Timestamp.fromDate(updatedAt),
+    'strokes': strokes
+        .map(
+          (stroke) => <String, Object?>{
+            'width': stroke.width,
+            'colorValue': stroke.colorValue,
+            'points': stroke.points
+                .map((point) => <String, double>{'x': point.x, 'y': point.y})
+                .toList(growable: false),
+          },
+        )
+        .toList(growable: false),
+    'positionX': positionX,
+    'positionY': positionY,
   };
 
   factory AnnotationDto.fromDomain(StudyAnnotation annotation) => AnnotationDto(
@@ -83,6 +105,9 @@ class AnnotationDto {
     endOffset: annotation.endOffset,
     createdAt: annotation.createdAt,
     updatedAt: annotation.updatedAt,
+    strokes: annotation.strokes,
+    positionX: annotation.positionX,
+    positionY: annotation.positionY,
   );
 
   StudyAnnotation toDomain() => StudyAnnotation(
@@ -98,5 +123,32 @@ class AnnotationDto {
     endOffset: endOffset,
     createdAt: createdAt,
     updatedAt: updatedAt,
+    strokes: strokes,
+    positionX: positionX,
+    positionY: positionY,
   );
+}
+
+List<AnnotationStroke> _strokesFromMap(Object? value) {
+  if (value is! List) return const <AnnotationStroke>[];
+  return value.whereType<Map>().map((rawStroke) {
+    final rawPoints = rawStroke['points'];
+    final points = rawPoints is List
+        ? rawPoints.whereType<Map>().map((rawPoint) {
+            return AnnotationPoint(
+              x: ((rawPoint['x'] as num?)?.toDouble() ?? 0)
+                  .clamp(0, 1)
+                  .toDouble(),
+              y: ((rawPoint['y'] as num?)?.toDouble() ?? 0)
+                  .clamp(0, 1)
+                  .toDouble(),
+            );
+          }).toList(growable: false)
+        : const <AnnotationPoint>[];
+    return AnnotationStroke(
+      points: points,
+      width: (rawStroke['width'] as num?)?.toDouble() ?? 2.5,
+      colorValue: (rawStroke['colorValue'] as num?)?.toInt() ?? 0xFF5D4E49,
+    );
+  }).toList(growable: false);
 }

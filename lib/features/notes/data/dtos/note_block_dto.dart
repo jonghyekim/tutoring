@@ -9,6 +9,8 @@ class NoteBlockDto {
     required this.order,
     required this.content,
     required this.language,
+    required this.quizId,
+    required this.questionId,
   });
 
   final String id;
@@ -17,6 +19,8 @@ class NoteBlockDto {
   final int order;
   final String content;
   final String? language;
+  final String? quizId;
+  final String? questionId;
 
   factory NoteBlockDto.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> snapshot,
@@ -33,6 +37,8 @@ class NoteBlockDto {
       order: (data['order'] as num?)?.toInt() ?? 0,
       content: data['content'] as String? ?? '',
       language: data['language'] as String?,
+      quizId: data['quizId'] as String?,
+      questionId: data['questionId'] as String?,
     );
   }
 
@@ -43,5 +49,28 @@ class NoteBlockDto {
     order: order,
     content: content,
     language: language,
+    quizId: quizId,
+    questionId: questionId,
   );
+
+  factory NoteBlockDto.fromDomain(NoteBlock block) => NoteBlockDto(
+    id: block.id,
+    noteId: block.noteId,
+    type: block.type.firestoreValue,
+    order: block.order,
+    content: block.content,
+    language: block.language,
+    quizId: block.quizId,
+    questionId: block.questionId,
+  );
+
+  Map<String, Object?> toFirestore() => {
+    'noteId': noteId,
+    'type': type,
+    'order': order,
+    'content': content,
+    'language': language,
+    'quizId': quizId,
+    'questionId': questionId,
+  };
 }
