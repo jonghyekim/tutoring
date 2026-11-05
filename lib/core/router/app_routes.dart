@@ -7,9 +7,44 @@ abstract final class AppRoutes {
   static const classPath = '/classes/:classId';
   static const classNotesPath = '/classes/:classId/notes';
   static const noteReaderPath = '/classes/:classId/notes/:noteId';
+  static const tutorNotesPath = '/classes/:classId/manage/notes';
+  static const newTutorNotePath = '/classes/:classId/manage/notes/new';
+  static const editTutorNotePath =
+      '/classes/:classId/manage/notes/:noteId/edit';
+  static const tutorQuizzesPath = '/classes/:classId/manage/quizzes';
+  static const newTutorQuizPath = '/classes/:classId/manage/quizzes/new';
+  static const editTutorQuizPath =
+      '/classes/:classId/manage/quizzes/:quizId/edit';
+  static const tuteeQuizzesPath = '/classes/:classId/quizzes';
+  static const solveQuizPath = '/classes/:classId/quizzes/:quizId/solve';
 
   static String classDetail(String classId) => '/classes/$classId';
   static String classNotes(String classId) => '/classes/$classId/notes';
-  static String noteReader(String classId, String noteId) =>
-      '/classes/$classId/notes/$noteId';
+  static String noteReader(
+    String classId,
+    String noteId, {
+    String? targetBlockId,
+  }) {
+    final path = '/classes/$classId/notes/$noteId';
+    if (targetBlockId == null || targetBlockId.isEmpty) return path;
+    return Uri(
+      path: path,
+      queryParameters: {'targetBlockId': targetBlockId},
+    ).toString();
+  }
+  static String tutorNotes(String classId) =>
+      '/classes/$classId/manage/notes';
+  static String newTutorNote(String classId) =>
+      '/classes/$classId/manage/notes/new';
+  static String editTutorNote(String classId, String noteId) =>
+      '/classes/$classId/manage/notes/$noteId/edit';
+  static String tutorQuizzes(String classId) =>
+      '/classes/$classId/manage/quizzes';
+  static String newTutorQuiz(String classId) =>
+      '/classes/$classId/manage/quizzes/new';
+  static String editTutorQuiz(String classId, String quizId) =>
+      '/classes/$classId/manage/quizzes/$quizId/edit';
+  static String tuteeQuizzes(String classId) => '/classes/$classId/quizzes';
+  static String solveQuiz(String classId, String quizId) =>
+      '/classes/$classId/quizzes/$quizId/solve';
 }

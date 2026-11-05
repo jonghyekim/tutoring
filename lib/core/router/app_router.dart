@@ -10,6 +10,12 @@ import 'package:tutoring/features/classes/presentation/screens/class_home_screen
 import 'package:tutoring/features/home/presentation/home_screen.dart';
 import 'package:tutoring/features/notes/presentation/screens/note_reader_screen.dart';
 import 'package:tutoring/features/notes/presentation/screens/notes_list_screen.dart';
+import 'package:tutoring/features/notes/presentation/screens/tutor_note_editor_screen.dart';
+import 'package:tutoring/features/notes/presentation/screens/tutor_notes_screen.dart';
+import 'package:tutoring/features/quizzes/presentation/screens/tutor_quiz_editor_screen.dart';
+import 'package:tutoring/features/quizzes/presentation/screens/tutor_quiz_list_screen.dart';
+import 'package:tutoring/features/quizzes/presentation/screens/tutee_quiz_list_screen.dart';
+import 'package:tutoring/features/quizzes/presentation/screens/quiz_solve_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
@@ -63,6 +69,58 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => NoteReaderScreen(
           classId: state.pathParameters['classId']!,
           noteId: state.pathParameters['noteId']!,
+          targetBlockId: state.uri.queryParameters['targetBlockId'],
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.tutorNotesPath,
+        builder: (_, state) => TutorNotesScreen(
+          classId: state.pathParameters['classId']!,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.newTutorNotePath,
+        builder: (_, state) => TutorNoteEditorScreen(
+          classId: state.pathParameters['classId']!,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.editTutorNotePath,
+        builder: (_, state) => TutorNoteEditorScreen(
+          classId: state.pathParameters['classId']!,
+          noteId: state.pathParameters['noteId']!,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.tutorQuizzesPath,
+        builder: (_, state) => TutorQuizListScreen(
+          classId: state.pathParameters['classId']!,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.newTutorQuizPath,
+        builder: (_, state) => TutorQuizEditorScreen(
+          classId: state.pathParameters['classId']!,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.editTutorQuizPath,
+        builder: (_, state) => TutorQuizEditorScreen(
+          classId: state.pathParameters['classId']!,
+          quizId: state.pathParameters['quizId']!,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.tuteeQuizzesPath,
+        builder: (_, state) => TuteeQuizListScreen(
+          classId: state.pathParameters['classId']!,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.solveQuizPath,
+        builder: (_, state) => QuizSolveScreen(
+          classId: state.pathParameters['classId']!,
+          quizId: state.pathParameters['quizId']!,
         ),
       ),
     ],

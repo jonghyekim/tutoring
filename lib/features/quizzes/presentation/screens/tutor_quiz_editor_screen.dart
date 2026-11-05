@@ -1,0 +1,701 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:tutoring/core/router/app_routes.dart';
+import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
+import 'package:tutoring/features/notes/domain/entities/note_block.dart';
+import 'package:tutoring/features/notes/domain/entities/note_status.dart';
+import 'package:tutoring/features/notes/domain/entities/study_note.dart';
+import 'package:tutoring/features/notes/presentation/controllers/note_providers.dart';
+import 'package:tutoring/features/quizzes/domain/entities/quiz_question.dart';
+import 'package:tutoring/features/quizzes/domain/entities/quiz_status.dart';
+import 'package:tutoring/features/quizzes/presentation/controllers/quiz_editor_controller.dart';
+
+typedef _RelatedContentKey = ({
+  String classId,
+  String noteId,
+  String? blockId,
+});
+
+typedef _RelatedContent = ({
+  String noteTitle,
+  String? blockTitle,
+  bool blockMissing,
+});
+
+final _relatedContentProvider =
+    FutureProvider.family<_RelatedContent?, _RelatedContentKey>((ref, key) async {
+  final repository = ref.watch(noteRepositoryProvider);
+  final note = await repository.getNoteForAuthor(key.classId, key.noteId);
+  if (note == null) return null;
+
+  final blockId = key.blockId;
+  if (blockId == null || blockId.isEmpty) {
+    return (
+      noteTitle: note.title,
+      blockTitle: null,
+      blockMissing: false,
+    );
+  }
+
+  final blocks = await repository.getNoteBlocks(key.classId, key.noteId);
+  NoteBlock? target;
+  for (final block in blocks) {
+    if (block.id == blockId) {
+      target = block;
+      break;
+    }
+  }
+  return (
+    noteTitle: note.title,
+    blockTitle: target?.content,
+    blockMissing: target == null,
+  );
+});
+
+class TutorQuizEditorScreen extends ConsumerStatefulWidget {
+  const TutorQuizEditorScreen({
+    super.key,
+    required this.classId,
+    this.quizId,
+  });
+
+  final String classId;
+  final String? quizId;
+
+  @override
+  ConsumerState<TutorQuizEditorScreen> createState() =>
+      _TutorQuizEditorScreenState();
+}
+
+class _TutorQuizEditorScreenState
+    extends ConsumerState<TutorQuizEditorScreen> {
+  final _titleController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  var _didSyncLoadedQuiz = false;
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(authStateProvider).asData?.value;
+    if (user == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final args = (
+      classId: widget.classId,
+      userId: user.uid,
+      quizId: widget.quizId,
+    );
+    final provider = quizEditorControllerProvider(args);
+    final editor = ref.watch(provider);
+    final controller = ref.read(provider.notifier);
+
+    if (!editor.isLoading &&
+        widget.quizId != null &&
+        !_didSyncLoadedQuiz) {
+      _didSyncLoadedQuiz = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _titleController.text = editor.title;
+        _descriptionController.text = editor.description;
+        setState(() {});
+      });
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+          tooltip: '나가기',
+          onPressed: () => _close(context, editor),
+          icon: const Icon(Icons.close),
+        ),
+        title: Text(
+          editor.status == QuizStatus.published ? '게시된 퀴즈' : '퀴즈 초안',
+        ),
+        actions: [
+          TextButton(
+            onPressed: editor.isLoading || editor.isSaving
+                ? null
+                : () => _save(context, controller),
+            child: const Text('저장'),
+          ),
+          const SizedBox(width: 4),
+          FilledButton(
+            onPressed: editor.isLoading || editor.isSaving
+                ? null
+                : () => editor.status == QuizStatus.published
+                    ? _unpublish(context, controller)
+                    : _publish(context, controller),
+            child: Text(
+              editor.status == QuizStatus.published ? '게시 취소' : '게시하기',
+            ),
+          ),
+          const SizedBox(width: 16),
+        ],
+      ),
+      body: editor.isLoading
+          ? const Center(
+              child: CircularProgressIndicator(color: AppColors.coral),
+            )
+          : SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 28, 20, 100),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 800),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        controller: _titleController,
+                        onChanged: controller.setTitle,
+                        style: const TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.homeInk,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: '퀴즈 제목',
+                          hintText: 'Dictionary Quiz',
+                          border: InputBorder.none,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _descriptionController,
+                        onChanged: controller.setDescription,
+                        maxLines: null,
+                        decoration: const InputDecoration(
+                          labelText: '설명',
+                          hintText: '학습한 내용을 확인해보세요.',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      if (editor.errorMessage != null) ...[
+                        const SizedBox(height: 14),
+                        Text(
+                          editor.errorMessage!,
+                          style: const TextStyle(
+                            color: AppColors.coralDark,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 30),
+                      for (var index = 0;
+                          index < editor.questions.length;
+                          index++) ...[
+                        _QuestionEditor(
+                          key: ValueKey(editor.questions[index].id),
+                          classId: widget.classId,
+                          number: index + 1,
+                          question: editor.questions[index],
+                          canMoveUp: index > 0,
+                          canMoveDown: index < editor.questions.length - 1,
+                          onChanged: controller.updateQuestion,
+                          onDelete: () => controller.removeQuestion(
+                            editor.questions[index].id,
+                          ),
+                          onMoveUp: () => controller.moveQuestion(
+                            editor.questions[index].id,
+                            -1,
+                          ),
+                          onMoveDown: () => controller.moveQuestion(
+                            editor.questions[index].id,
+                            1,
+                          ),
+                          onSelectRelated: () => _selectRelatedContent(
+                            context,
+                            editor.questions[index],
+                            controller.updateQuestion,
+                          ),
+                          onClearRelated: () => controller.updateQuestion(
+                            editor.questions[index].copyWith(
+                              clearRelatedNote: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+                      OutlinedButton.icon(
+                        onPressed: controller.addQuestion,
+                        icon: const Icon(Icons.add),
+                        label: const Text('문제 추가'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 18),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+
+  Future<void> _selectRelatedContent(
+    BuildContext context,
+    QuizQuestion question,
+    ValueChanged<QuizQuestion> onChanged,
+  ) async {
+    try {
+      final notes = await ref.read(allNotesProvider(widget.classId).future);
+      if (!context.mounted) return;
+      if (notes.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('연결할 노트가 아직 없어요.')),
+        );
+        return;
+      }
+
+      final note = await _showNotePicker(context, notes);
+      if (note == null || !context.mounted) return;
+
+      final blocks = await ref
+          .read(noteRepositoryProvider)
+          .getNoteBlocks(widget.classId, note.id);
+      if (!context.mounted) return;
+      final candidates = blocks.where((block) => _canLinkBlock(block.type)).toList()
+        ..sort((a, b) => a.order.compareTo(b.order));
+      final blockId = candidates.isEmpty
+          ? ''
+          : await _showBlockPicker(context, note, candidates);
+      if (blockId == null) return;
+
+      onChanged(
+        question.copyWith(
+          relatedNoteId: note.id,
+          relatedBlockId: blockId.isEmpty ? null : blockId,
+          clearRelatedBlock: blockId.isEmpty,
+        ),
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('관련 학습 내용을 불러오지 못했어요.')),
+      );
+    }
+  }
+
+  Future<void> _save(
+    BuildContext context,
+    QuizEditorController controller,
+  ) async {
+    final quizId = await controller.save();
+    if (!context.mounted || quizId == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('퀴즈를 저장했어요.')),
+    );
+    if (widget.quizId == null) {
+      context.replace(AppRoutes.editTutorQuiz(widget.classId, quizId));
+    }
+  }
+
+  Future<void> _publish(
+    BuildContext context,
+    QuizEditorController controller,
+  ) async {
+    final quizId = await controller.save(status: QuizStatus.published);
+    if (!context.mounted || quizId == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('퀴즈를 게시했어요.')),
+    );
+    if (widget.quizId == null) {
+      context.replace(AppRoutes.editTutorQuiz(widget.classId, quizId));
+    }
+  }
+
+  Future<void> _unpublish(
+    BuildContext context,
+    QuizEditorController controller,
+  ) async {
+    final quizId = await controller.save(status: QuizStatus.draft);
+    if (!context.mounted || quizId == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('퀴즈를 초안으로 돌렸어요.')),
+    );
+  }
+
+  Future<void> _close(BuildContext context, QuizEditorState editor) async {
+    if (!editor.isDirty) {
+      context.pop();
+      return;
+    }
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('저장하지 않고 나갈까요?'),
+        content: const Text('아직 저장하지 않은 변경 내용이 있어요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('계속 작성'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('나가기'),
+          ),
+        ],
+      ),
+    );
+    if (discard == true && context.mounted) context.pop();
+  }
+}
+
+class _QuestionEditor extends ConsumerWidget {
+  const _QuestionEditor({
+    super.key,
+    required this.classId,
+    required this.number,
+    required this.question,
+    required this.canMoveUp,
+    required this.canMoveDown,
+    required this.onChanged,
+    required this.onDelete,
+    required this.onMoveUp,
+    required this.onMoveDown,
+    required this.onSelectRelated,
+    required this.onClearRelated,
+  });
+
+  final String classId;
+  final int number;
+  final QuizQuestion question;
+  final bool canMoveUp;
+  final bool canMoveDown;
+  final ValueChanged<QuizQuestion> onChanged;
+  final VoidCallback onDelete;
+  final VoidCallback onMoveUp;
+  final VoidCallback onMoveDown;
+  final VoidCallback onSelectRelated;
+  final VoidCallback onClearRelated;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final relatedNoteId = question.relatedNoteId;
+    final related = relatedNoteId == null || relatedNoteId.isEmpty
+        ? null
+        : ref.watch(
+            _relatedContentProvider((
+              classId: classId,
+              noteId: relatedNoteId,
+              blockId: question.relatedBlockId,
+            )),
+          );
+    return Container(
+    padding: const EdgeInsets.all(22),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: AppColors.border),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '문제 $number',
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: '위로',
+              onPressed: canMoveUp ? onMoveUp : null,
+              icon: const Icon(Icons.arrow_upward, size: 20),
+            ),
+            IconButton(
+              tooltip: '아래로',
+              onPressed: canMoveDown ? onMoveDown : null,
+              icon: const Icon(Icons.arrow_downward, size: 20),
+            ),
+            IconButton(
+              tooltip: '문제 삭제',
+              onPressed: onDelete,
+              icon: const Icon(Icons.delete_outline, size: 20),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          key: ValueKey('prompt-${question.id}'),
+          initialValue: question.prompt,
+          maxLines: null,
+          onChanged: (value) => onChanged(question.copyWith(prompt: value)),
+          decoration: const InputDecoration(
+            labelText: '문제',
+            hintText: '확인할 문제를 입력하세요.',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 18),
+        const Text(
+          '선택지 및 정답',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        for (var index = 0; index < 4; index++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              children: [
+                Radio<int>(
+                  value: index,
+                  groupValue: question.correctOptionIndex,
+                  onChanged: (value) {
+                    if (value != null) {
+                      onChanged(question.copyWith(correctOptionIndex: value));
+                    }
+                  },
+                ),
+                Expanded(
+                  child: TextFormField(
+                    key: ValueKey('option-${question.id}-$index'),
+                    initialValue: question.options[index],
+                    onChanged: (value) {
+                      final options = [...question.options];
+                      options[index] = value;
+                      onChanged(question.copyWith(options: options));
+                    },
+                    decoration: InputDecoration(
+                      hintText: '선택지 ${index + 1}',
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 8),
+        TextFormField(
+          key: ValueKey('explanation-${question.id}'),
+          initialValue: question.explanation,
+          maxLines: null,
+          onChanged: (value) =>
+              onChanged(question.copyWith(explanation: value)),
+          decoration: const InputDecoration(
+            labelText: '해설',
+            hintText: '정답인 이유를 입력하세요.',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                '관련 학습 내용',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              if (related == null)
+                const Text(
+                  '오답일 때 돌아갈 노트 위치를 선택할 수 있어요.',
+                  style: TextStyle(color: AppColors.textSecondary),
+                )
+              else
+                related.when(
+                  loading: () => const LinearProgressIndicator(),
+                  error: (_, __) => const Text(
+                    '연결된 학습 내용을 확인하지 못했어요.',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                  data: (content) {
+                    if (content == null) {
+                      return const Text(
+                        '삭제되었거나 찾을 수 없는 노트예요.',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          content.noteTitle,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          content.blockMissing
+                              ? '삭제된 블록 · 노트 상단으로 이동'
+                              : content.blockTitle == null
+                                  ? '노트 상단'
+                                  : '> ${_preview(content.blockTitle!)}',
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: onSelectRelated,
+                    icon: const Icon(Icons.link, size: 18),
+                    label: Text(related == null ? '노트 연결' : '변경'),
+                  ),
+                  if (related != null)
+                    TextButton(
+                      onPressed: onClearRelated,
+                      child: const Text('연결 해제'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+  }
+}
+
+bool _canLinkBlock(NoteBlockType type) => switch (type) {
+      NoteBlockType.heading ||
+      NoteBlockType.heading2 ||
+      NoteBlockType.heading3 ||
+      NoteBlockType.paragraph ||
+      NoteBlockType.code ||
+      NoteBlockType.callout => true,
+      NoteBlockType.image || NoteBlockType.quote || NoteBlockType.quiz => false,
+    };
+
+Future<StudyNote?> _showNotePicker(
+  BuildContext context,
+  List<StudyNote> notes,
+) {
+  final sorted = [...notes]
+    ..sort((a, b) {
+      final week = b.week.compareTo(a.week);
+      return week != 0 ? week : b.updatedAt.compareTo(a.updatedAt);
+    });
+  return showDialog<StudyNote>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('관련 노트 선택'),
+      content: SizedBox(
+        width: 520,
+        child: ListView.separated(
+          shrinkWrap: true,
+          itemCount: sorted.length,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, index) {
+            final note = sorted[index];
+            return ListTile(
+              title: Text(note.title.isEmpty ? '제목 없는 노트' : note.title),
+              subtitle: Text(
+                '${note.weekLabel} · '
+                '${note.status == NoteStatus.published ? '게시됨' : '작성 중'}',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.pop(context, note),
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('취소'),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<String?> _showBlockPicker(
+  BuildContext context,
+  StudyNote note,
+  List<NoteBlock> blocks,
+) {
+  return showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('${note.title}의 위치 선택'),
+      content: SizedBox(
+        width: 560,
+        child: ListView.separated(
+          shrinkWrap: true,
+          itemCount: blocks.length + 1,
+          separatorBuilder: (_, __) => const Divider(height: 1),
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return ListTile(
+                leading: const Icon(Icons.vertical_align_top),
+                title: const Text('노트 상단'),
+                subtitle: const Text('특정 블록을 지정하지 않아요.'),
+                onTap: () => Navigator.pop(context, ''),
+              );
+            }
+            final block = blocks[index - 1];
+            return ListTile(
+              leading: Icon(_blockIcon(block.type)),
+              title: Text(_preview(block.content)),
+              subtitle: Text(_blockLabel(block.type)),
+              onTap: () => Navigator.pop(context, block.id),
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('취소'),
+        ),
+      ],
+    ),
+  );
+}
+
+IconData _blockIcon(NoteBlockType type) => switch (type) {
+      NoteBlockType.heading ||
+      NoteBlockType.heading2 ||
+      NoteBlockType.heading3 => Icons.title,
+      NoteBlockType.code => Icons.code,
+      NoteBlockType.callout => Icons.lightbulb_outline,
+      _ => Icons.notes,
+    };
+
+String _blockLabel(NoteBlockType type) => switch (type) {
+      NoteBlockType.heading ||
+      NoteBlockType.heading2 ||
+      NoteBlockType.heading3 => '제목',
+      NoteBlockType.code => '코드',
+      NoteBlockType.callout => '콜아웃',
+      _ => '본문',
+    };
+
+String _preview(String value) {
+  final normalized = value.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (normalized.isEmpty) return '내용 없는 블록';
+  return normalized.length <= 70
+      ? normalized
+      : '${normalized.substring(0, 70)}…';
+}
