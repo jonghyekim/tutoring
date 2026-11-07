@@ -12,6 +12,9 @@ import 'package:tutoring/features/classes/presentation/controllers/class_provide
 import 'package:tutoring/features/notes/domain/entities/study_note.dart';
 import 'package:tutoring/features/notes/presentation/controllers/note_providers.dart';
 import 'package:tutoring/features/classes/presentation/screens/tutor_class_home_screen.dart';
+import 'package:tutoring/core/theme/app_tokens.dart';
+import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
+import 'package:tutoring/features/classes/presentation/widgets/class_menu.dart';
 
 const _classAssetRoot = 'assets/images/classes';
 
@@ -38,14 +41,11 @@ class ClassHomeScreen extends ConsumerWidget {
         backgroundColor: AppColors.background,
         body: Center(child: CircularProgressIndicator(color: AppColors.coral)),
       ),
-      error: (_, _) => Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppTopBar(
-          leading: IconButton(
-            tooltip: '내 클래스 목록',
-            onPressed: () => context.go(AppRoutes.home),
-            icon: const Icon(Icons.arrow_back),
-          ),
+      error: (_, _) => AppResponsiveScaffold(
+        leading: IconButton(
+          tooltip: '내 클래스 목록',
+          onPressed: () => context.go(AppRoutes.home),
+          icon: const Icon(Icons.arrow_back),
         ),
         body: Center(
           child: FilledButton(
@@ -74,35 +74,29 @@ class _ClassHomeContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      drawer: _ClassDrawer(studyClass: studyClass),
-      appBar: AppTopBar(
-        leading: Builder(
-          builder: (context) => IconButton(
-            tooltip: '클래스 메뉴',
-            onPressed: () => Scaffold.of(context).openDrawer(),
-            icon: SvgPicture.asset('$_classAssetRoot/menu.svg', width: 18),
-          ),
-        ),
-        title: Text(studyClass.title),
-        actions: [
-          IconButton(
-            tooltip: '더보기',
-            onPressed: () => _message(context, '클래스 설정은 다음 단계에서 연결할게요.'),
-            icon: SvgPicture.asset('$_classAssetRoot/more.svg', height: 17),
-          ),
-        ],
+    return AppResponsiveScaffold(
+      menu: StudentClassMenu(
+        studyClass: studyClass,
+        selected: ClassMenuItem.home,
       ),
+      menuIcon: SvgPicture.asset('$_classAssetRoot/menu.svg', width: 18),
+      title: Text(studyClass.title),
+      actions: [
+        IconButton(
+          tooltip: '더보기',
+          onPressed: () => _message(context, '클래스 설정은 다음 단계에서 연결할게요.'),
+          icon: SvgPicture.asset('$_classAssetRoot/more.svg', height: 17),
+        ),
+      ],
       body: AppPageBody(
         children: [
           _ClassIntro(studyClass: studyClass),
           const SizedBox(height: 30),
           _LearningHero(studyClass: studyClass, notes: notes),
           const SizedBox(height: 30),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final compact = constraints.maxWidth < 720;
+          Builder(
+            builder: (context) {
+              final compact = context.screenType == ScreenType.mobile;
               final recentNotes = _RecentNotes(
                 classId: studyClass.id,
                 notes: notes,
@@ -233,7 +227,7 @@ class _LearningHero extends StatelessWidget {
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
               ),
               const Spacer(),
-              if (MediaQuery.sizeOf(context).width >= 500)
+              if (context.screenType != ScreenType.mobile)
                 const _Pill(label: '학습 중인 세션'),
             ],
           ),
@@ -550,107 +544,6 @@ class _Pill extends StatelessWidget {
           color: coral ? AppColors.homeBrown : AppColors.sageDark,
           fontSize: 11,
           fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-class _ClassDrawer extends StatelessWidget {
-  const _ClassDrawer({required this.studyClass});
-
-  final StudyClass studyClass;
-
-  @override
-  Widget build(BuildContext context) {
-    return Drawer(
-      backgroundColor: AppColors.background,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              IconButton(
-                alignment: Alignment.centerLeft,
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                studyClass.title,
-                style: const TextStyle(
-                  color: AppColors.homeInk,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                '${studyClass.memberCount}명 참여 중',
-                style: const TextStyle(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 24),
-              ListTile(
-                leading: const Icon(Icons.home_outlined),
-                title: const Text('클래스 홈'),
-                selected: true,
-                selectedColor: AppColors.homeBrown,
-                onTap: () => Navigator.pop(context),
-              ),
-              ListTile(
-                leading: const Icon(Icons.article_outlined),
-                title: const Text('학습 노트'),
-                onTap: () {
-                  Navigator.pop(context);
-                  context.push(AppRoutes.classNotes(studyClass.id));
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.quiz_outlined),
-                title: const Text('퀴즈'),
-                onTap: () {
-                  Navigator.pop(context);
-                  context.push(AppRoutes.tuteeQuizzes(studyClass.id));
-                },
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.coralSoft,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      '참여 코드',
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 11,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    SelectableText(
-                      studyClass.inviteCode,
-                      style: const TextStyle(
-                        color: AppColors.homeBrown,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextButton.icon(
-                onPressed: () => context.go('/home'),
-                icon: const Icon(Icons.arrow_back),
-                label: const Text('내 클래스 목록'),
-              ),
-            ],
-          ),
         ),
       ),
     );

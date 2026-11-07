@@ -12,6 +12,7 @@ import 'package:tutoring/features/notes/presentation/controllers/note_providers.
 import 'package:tutoring/features/quizzes/domain/entities/quiz_question.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_status.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_editor_controller.dart';
+import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
 
 typedef _RelatedContentKey = ({
   String classId,
@@ -110,37 +111,34 @@ class _TutorQuizEditorScreenState
       });
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppTopBar(
-        leading: IconButton(
-          tooltip: '나가기',
-          onPressed: () => _close(context, editor),
-          icon: const Icon(Icons.close),
-        ),
-        title: Text(
-          editor.status == QuizStatus.published ? '게시된 퀴즈' : '퀴즈 초안',
-        ),
-        actions: [
-          TextButton(
-            onPressed: editor.isLoading || editor.isSaving
-                ? null
-                : () => _save(context, controller),
-            child: const Text('저장'),
-          ),
-          const SizedBox(width: 4),
-          FilledButton(
-            onPressed: editor.isLoading || editor.isSaving
-                ? null
-                : () => editor.status == QuizStatus.published
-                    ? _unpublish(context, controller)
-                    : _publish(context, controller),
-            child: Text(
-              editor.status == QuizStatus.published ? '게시 취소' : '게시하기',
-            ),
-          ),
-        ],
+    return AppResponsiveScaffold(
+      leading: IconButton(
+        tooltip: '나가기',
+        onPressed: () => _close(context, editor),
+        icon: const Icon(Icons.close),
       ),
+      title: Text(
+        editor.status == QuizStatus.published ? '게시된 퀴즈' : '퀴즈 초안',
+      ),
+      actions: [
+        TextButton(
+          onPressed: editor.isLoading || editor.isSaving
+              ? null
+              : () => _save(context, controller),
+          child: const Text('저장'),
+        ),
+        const SizedBox(width: 4),
+        FilledButton(
+          onPressed: editor.isLoading || editor.isSaving
+              ? null
+              : () => editor.status == QuizStatus.published
+                  ? _unpublish(context, controller)
+                  : _publish(context, controller),
+          child: Text(
+            editor.status == QuizStatus.published ? '게시 취소' : '게시하기',
+          ),
+        ),
+      ],
       body: editor.isLoading
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.coral),

@@ -8,6 +8,7 @@ import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_session_controller.dart';
 import 'package:tutoring/features/quizzes/presentation/widgets/quiz_question_card.dart';
+import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
 
 class QuizSolveScreen extends ConsumerWidget {
   const QuizSolveScreen({
@@ -37,16 +38,13 @@ class QuizSolveScreen extends ConsumerWidget {
     final controller = ref.read(provider.notifier);
     final completionTarget = _relatedNote(session);
     final currentTarget = _currentRelatedNote(session);
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppTopBar(
-        leading: IconButton(
-          tooltip: '나가기',
-          onPressed: () => _close(context, session),
-          icon: const Icon(Icons.close),
-        ),
-        title: Text(session.quiz?.title ?? '퀴즈'),
+    return AppResponsiveScaffold(
+      leading: IconButton(
+        tooltip: '나가기',
+        onPressed: () => _close(context, session),
+        icon: const Icon(Icons.close),
       ),
+      title: Text(session.quiz?.title ?? '퀴즈'),
       body: session.isLoading
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.coral),

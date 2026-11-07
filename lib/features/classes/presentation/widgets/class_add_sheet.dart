@@ -13,7 +13,7 @@ Future<void> showClassAddSheet(BuildContext context) {
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withOpacity(0.34),
+    barrierColor: Colors.black.withValues(alpha: 0.34),
     builder: (_) => const _ClassAddSheet(),
   );
 }

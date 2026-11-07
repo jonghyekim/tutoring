@@ -8,6 +8,8 @@ import 'package:tutoring/features/classes/presentation/controllers/class_provide
 import 'package:tutoring/features/notes/domain/entities/note_status.dart';
 import 'package:tutoring/features/notes/domain/entities/study_note.dart';
 import 'package:tutoring/features/notes/presentation/controllers/note_providers.dart';
+import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
+import 'package:tutoring/features/classes/presentation/widgets/class_menu.dart';
 
 class TutorNotesScreen extends ConsumerWidget {
   const TutorNotesScreen({super.key, required this.classId});
@@ -25,16 +27,20 @@ class TutorNotesScreen extends ConsumerWidget {
         ),
       );
     });
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppTopBar(
-        leading: IconButton(
-          tooltip: '클래스로 돌아가기',
-          onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back),
-        ),
-        title: Text(studyClass?.title ?? '노트 관리'),
+    return AppResponsiveScaffold(
+      menu:
+          studyClass == null
+              ? null
+              : TutorClassMenu(
+                studyClass: studyClass,
+                selected: ClassMenuItem.notes,
+              ),
+      leading: IconButton(
+        tooltip: '클래스로 돌아가기',
+        onPressed: () => context.pop(),
+        icon: const Icon(Icons.arrow_back),
       ),
+      title: Text(studyClass?.title ?? '노트 관리'),
       body: notes.when(
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.coral),

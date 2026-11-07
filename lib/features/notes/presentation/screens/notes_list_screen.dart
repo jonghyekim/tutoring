@@ -8,6 +8,9 @@ import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/notes/domain/entities/study_note.dart';
 import 'package:tutoring/features/notes/presentation/controllers/note_providers.dart';
+import 'package:tutoring/core/theme/app_tokens.dart';
+import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
+import 'package:tutoring/features/classes/presentation/widgets/class_menu.dart';
 
 class NotesListScreen extends ConsumerStatefulWidget {
   const NotesListScreen({super.key, required this.classId});
@@ -31,16 +34,21 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
   Widget build(BuildContext context) {
     final studyClass = ref.watch(studyClassProvider(widget.classId));
     final notes = ref.watch(publishedNotesProvider(widget.classId));
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppTopBar(
-        leading: IconButton(
-          tooltip: '클래스로 돌아가기',
-          onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back),
-        ),
-        title: Text(studyClass.asData?.value?.title ?? '학습 노트'),
+    final loadedClass = studyClass.asData?.value;
+    return AppResponsiveScaffold(
+      menu:
+          loadedClass == null
+              ? null
+              : StudentClassMenu(
+                studyClass: loadedClass,
+                selected: ClassMenuItem.notes,
+              ),
+      leading: IconButton(
+        tooltip: '클래스로 돌아가기',
+        onPressed: () => context.pop(),
+        icon: const Icon(Icons.arrow_back),
       ),
+      title: Text(loadedClass?.title ?? '학습 노트'),
       body: notes.when(
         loading: () => const _NotesLoading(),
         error: (_, _) => _NotesError(
@@ -162,9 +170,9 @@ class _ContinueCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxWidth < 520;
+    return Builder(
+      builder: (context) {
+        final compact = context.screenType == ScreenType.mobile;
         final details = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

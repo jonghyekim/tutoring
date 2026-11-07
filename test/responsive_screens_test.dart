@@ -1,0 +1,97 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tutoring/features/auth/domain/entities/user_role.dart';
+import 'package:tutoring/features/classes/presentation/screens/class_home_screen.dart';
+import 'package:tutoring/features/classes/presentation/screens/tutor_class_home_screen.dart';
+import 'package:tutoring/features/home/presentation/home_screen.dart';
+import 'package:tutoring/features/notes/presentation/screens/notes_list_screen.dart';
+import 'package:tutoring/features/notes/presentation/screens/tutor_notes_screen.dart';
+import 'package:tutoring/features/quizzes/presentation/screens/tutee_quiz_list_screen.dart';
+import 'package:tutoring/features/quizzes/presentation/screens/tutor_quiz_list_screen.dart';
+
+import 'helpers/fake_repositories.dart';
+import 'helpers/screen_sizes.dart';
+
+/// Every signed-in screen must lay out without overflow at the phone,
+/// tablet and desktop sizes (plus the narrowest tablet).
+void main() {
+  const sizes = TestScreenSizes.allWithNarrowTablet;
+
+  testAtScreenSizes(
+    'home with classes',
+    () => buildSignedInApp(
+      home: const HomeScreen(),
+      user: tuteeUser,
+      classes: [sampleClass(), sampleClass(id: 'class-2', title: '자료구조 스터디')],
+    ),
+    sizes: sizes,
+    verify: (tester, size) async {
+      expect(find.text('자료구조 스터디'), findsOneWidget);
+    },
+  );
+
+  testAtScreenSizes(
+    'home without classes',
+    () => buildSignedInApp(home: const HomeScreen(), user: tuteeUser, classes: []),
+    sizes: sizes,
+  );
+
+  testAtScreenSizes(
+    'student class home',
+    () => buildSignedInApp(
+      home: const ClassHomeScreen(classId: 'class-1'),
+      user: tuteeUser,
+    ),
+    sizes: sizes,
+    verify: (tester, size) async {
+      expect(find.text('파이썬 기초 스터디'), findsWidgets);
+    },
+  );
+
+  testAtScreenSizes(
+    'tutor class home',
+    () => buildSignedInApp(
+      home: TutorClassHomeScreen(studyClass: sampleClass()),
+      user: tutorUser,
+      role: UserRole.tutor,
+    ),
+    sizes: sizes,
+  );
+
+  testAtScreenSizes(
+    'student notes list',
+    () => buildSignedInApp(
+      home: const NotesListScreen(classId: 'class-1'),
+      user: tuteeUser,
+    ),
+    sizes: sizes,
+  );
+
+  testAtScreenSizes(
+    'student quiz list',
+    () => buildSignedInApp(
+      home: const TuteeQuizListScreen(classId: 'class-1'),
+      user: tuteeUser,
+    ),
+    sizes: sizes,
+  );
+
+  testAtScreenSizes(
+    'tutor notes',
+    () => buildSignedInApp(
+      home: const TutorNotesScreen(classId: 'class-1'),
+      user: tutorUser,
+      role: UserRole.tutor,
+    ),
+    sizes: sizes,
+  );
+
+  testAtScreenSizes(
+    'tutor quizzes',
+    () => buildSignedInApp(
+      home: const TutorQuizListScreen(classId: 'class-1'),
+      user: tutorUser,
+      role: UserRole.tutor,
+    ),
+    sizes: sizes,
+  );
+}

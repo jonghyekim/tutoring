@@ -14,6 +14,8 @@ import 'package:tutoring/features/notes/presentation/controllers/note_providers.
 import 'package:tutoring/features/quizzes/domain/entities/quiz_attempt.dart';
 import 'package:tutoring/features/quizzes/domain/entities/study_quiz.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_providers.dart';
+import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
+import 'package:tutoring/features/classes/presentation/widgets/class_menu.dart';
 
 class TutorClassHomeScreen extends ConsumerWidget {
   const TutorClassHomeScreen({super.key, required this.studyClass});
@@ -23,19 +25,9 @@ class TutorClassHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notes = ref.watch(allNotesProvider(studyClass.id));
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      drawer: _TutorDrawer(studyClass: studyClass),
-      appBar: AppTopBar(
-        leading: Builder(
-          builder: (context) => IconButton(
-            tooltip: '클래스 메뉴',
-            onPressed: () => Scaffold.of(context).openDrawer(),
-            icon: const Icon(Icons.menu),
-          ),
-        ),
-        title: Text(studyClass.title),
-      ),
+    return AppResponsiveScaffold(
+      menu: TutorClassMenu(studyClass: studyClass, selected: ClassMenuItem.home),
+      title: Text(studyClass.title),
       body: AppPageBody(
         children: [
           _ClassIdentity(studyClass: studyClass),
@@ -112,9 +104,9 @@ class _TutorDashboard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final compact = constraints.maxWidth < 700;
+        Builder(
+          builder: (context) {
+            final compact = context.screenType == ScreenType.mobile;
             final overview = _OverviewCard(
               noteCount: notes.length,
               studentCount:
@@ -521,65 +513,6 @@ class _PlainEmpty extends StatelessWidget {
       text,
       textAlign: TextAlign.center,
       style: const TextStyle(color: AppColors.textSecondary, height: 1.6),
-    ),
-  );
-}
-
-class _TutorDrawer extends StatelessWidget {
-  const _TutorDrawer({required this.studyClass});
-  final StudyClass studyClass;
-
-  @override
-  Widget build(BuildContext context) => Drawer(
-    backgroundColor: AppColors.background,
-    child: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              studyClass.title,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 24),
-            ListTile(
-              leading: const Icon(Icons.home_outlined),
-              title: const Text('홈'),
-              selected: true,
-              onTap: () => Navigator.pop(context),
-            ),
-            ListTile(
-              leading: const Icon(Icons.article_outlined),
-              title: const Text('노트'),
-              onTap: () {
-                Navigator.pop(context);
-                context.push(AppRoutes.tutorNotes(studyClass.id));
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.quiz_outlined),
-              title: const Text('퀴즈'),
-              onTap: () {
-                Navigator.pop(context);
-                context.push(AppRoutes.tutorQuizzes(studyClass.id));
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.people_outline),
-              title: const Text('참여자'),
-              subtitle: const Text('준비 중'),
-              onTap: () => _notice(context, '참여자 관리는 아직 준비 중이에요.'),
-            ),
-            const Spacer(),
-            TextButton.icon(
-              onPressed: () => context.go(AppRoutes.home),
-              icon: const Icon(Icons.arrow_back),
-              label: const Text('내 클래스 목록'),
-            ),
-          ],
-        ),
-      ),
     ),
   );
 }

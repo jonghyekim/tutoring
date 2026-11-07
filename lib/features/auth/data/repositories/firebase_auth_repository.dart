@@ -1,5 +1,4 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:tutoring/core/errors/app_exception.dart';
 import 'package:tutoring/features/auth/data/data_sources/auth_remote_data_source.dart';
 import 'package:tutoring/features/auth/data/data_sources/user_profile_remote_data_source.dart';

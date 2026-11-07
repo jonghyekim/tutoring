@@ -34,8 +34,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           child: SizedBox(
             height: AppLayout.topBarHeight,
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppLayout.horizontalPadding,
+              padding: EdgeInsets.symmetric(
+                horizontal: AppLayout.horizontalPaddingFor(context.screenType),
               ),
               child: NavigationToolbar(
                 centerMiddle: centerTitle,
@@ -70,7 +70,9 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// Scrollable page body that fills the window with the shared side padding.
+/// Scrollable page body with the shared side padding (20 on mobile, 24
+/// otherwise). Place it inside `AppResponsiveScaffold` to get the centered
+/// column.
 class AppPageBody extends StatelessWidget {
   const AppPageBody({
     super.key,
@@ -86,19 +88,17 @@ class AppPageBody extends StatelessWidget {
   final ScrollPhysics? physics;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    physics: physics,
-    padding: EdgeInsets.fromLTRB(
-      AppLayout.horizontalPadding,
-      top,
-      AppLayout.horizontalPadding,
-      bottom,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final horizontal = AppLayout.horizontalPaddingFor(context.screenType);
+    return SingleChildScrollView(
+      physics: physics,
+      padding: EdgeInsets.fromLTRB(horizontal, top, horizontal, bottom),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
 }
 
 /// Page heading: title and subtitle on the left, an optional action on the

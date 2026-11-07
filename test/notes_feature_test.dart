@@ -28,7 +28,7 @@ void main() {
       expect(note.id, 'note-1');
       expect(note.weekLabel, 'W05');
       expect(note.status, NoteStatus.published);
-      expect(note.createdAt, now);
+      expect(note.createdAt.toUtc(), now);
     });
 
     test('publishedNotes removes drafts', () {

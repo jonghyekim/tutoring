@@ -10,6 +10,7 @@ import 'package:tutoring/features/auth/presentation/controllers/auth_providers.d
 import 'package:tutoring/features/classes/domain/entities/study_class.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/classes/presentation/widgets/class_add_sheet.dart';
+import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
 
 const _assetRoot = 'assets/images/home';
 
@@ -31,8 +32,8 @@ class HomeScreen extends ConsumerWidget {
     final classes = ref.watch(myClassesProvider(userId));
     final displayName = _displayName(user.email);
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
+    return AppResponsiveScaffold(
+      maxWidth: AppLayout.dashboardMaxWidth,
       appBar: _HomeHeader(
         onBellPressed: () => _showMessage(context, '새 알림이 없어요.'),
         onSearchPressed: () => _showSearchDialog(context),
@@ -105,8 +106,7 @@ class _HomeHeader extends ConsumerWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final width = MediaQuery.sizeOf(context).width;
-    final compact = width < 430;
+    final compact = context.screenType == ScreenType.mobile;
     return AppTopBar(
       leading: Row(
         mainAxisSize: MainAxisSize.min,
@@ -143,7 +143,7 @@ class _HomeHeader extends ConsumerWidget implements PreferredSizeWidget {
           ],
         ],
       ),
-      title: width >= 680 ? const Text('내 클래스') : null,
+      title: compact ? null : const Text('내 클래스'),
       actions: [
         _AssetIconButton(
           asset: '$_assetRoot/bell.svg',
@@ -253,9 +253,9 @@ class _FocusSummaryCard extends StatelessWidget {
           ),
         ],
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 600;
+      child: Builder(
+        builder: (context) {
+          final compact = context.screenType == ScreenType.mobile;
           const study = _SummaryItem(
             iconAsset: '$_assetRoot/focus.svg',
             label: '오늘의 집중',
@@ -413,11 +413,11 @@ class _ClassGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         const gap = 18.0;
-        final columns = constraints.maxWidth >= 1100
-            ? 3
-            : constraints.maxWidth >= 720
-                ? 2
-                : 1;
+        final columns = switch (context.screenType) {
+          ScreenType.desktop => 3,
+          ScreenType.tablet => 2,
+          ScreenType.mobile => 1,
+        };
         final cardWidth = (constraints.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
           spacing: gap,
@@ -541,7 +541,7 @@ class _StudyClassCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: studyClass.progress,
                   minHeight: 6,
-                  backgroundColor: Colors.white.withOpacity(0.75),
+                  backgroundColor: Colors.white.withValues(alpha: 0.75),
                   valueColor: AlwaysStoppedAnimation(colors.$2),
                 ),
               ),

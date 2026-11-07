@@ -134,6 +134,10 @@ class NoteEditorController extends StateNotifier<NoteEditorState> {
   final NoteRepository repository;
   final NoteEditorArgs args;
 
+  /// Current editor state for screens, which may not read the protected
+  /// `state` member directly.
+  NoteEditorState get current => state;
+
   Future<void> _load(String noteId) async {
     try {
       final note = await repository.getNoteForAuthor(args.classId, noteId);

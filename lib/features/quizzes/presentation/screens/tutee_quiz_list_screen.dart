@@ -9,6 +9,8 @@ import 'package:tutoring/features/classes/presentation/controllers/class_provide
 import 'package:tutoring/features/quizzes/domain/entities/quiz_attempt.dart';
 import 'package:tutoring/features/quizzes/domain/entities/study_quiz.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_providers.dart';
+import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
+import 'package:tutoring/features/classes/presentation/widgets/class_menu.dart';
 
 class TuteeQuizListScreen extends ConsumerWidget {
   const TuteeQuizListScreen({super.key, required this.classId});
@@ -24,16 +26,20 @@ class TuteeQuizListScreen extends ConsumerWidget {
     }
     final quizzes = ref.watch(publishedQuizzesProvider(classId));
     final attempts = ref.watch(quizAttemptsProvider(user.uid));
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppTopBar(
-        leading: IconButton(
-          tooltip: '클래스로 돌아가기',
-          onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back),
-        ),
-        title: Text(studyClass?.title ?? '퀴즈'),
+    return AppResponsiveScaffold(
+      menu:
+          studyClass == null
+              ? null
+              : StudentClassMenu(
+                studyClass: studyClass,
+                selected: ClassMenuItem.quizzes,
+              ),
+      leading: IconButton(
+        tooltip: '클래스로 돌아가기',
+        onPressed: () => context.pop(),
+        icon: const Icon(Icons.arrow_back),
       ),
+      title: Text(studyClass?.title ?? '퀴즈'),
       body: quizzes.when(
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.coral),

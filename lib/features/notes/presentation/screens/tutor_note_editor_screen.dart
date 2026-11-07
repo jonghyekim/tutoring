@@ -14,6 +14,8 @@ import 'package:tutoring/features/quizzes/domain/entities/quiz_question.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_status.dart';
 import 'package:tutoring/features/quizzes/domain/entities/study_quiz.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_providers.dart';
+import 'package:tutoring/core/theme/app_tokens.dart';
+import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
 
 class TutorNoteEditorScreen extends ConsumerStatefulWidget {
   const TutorNoteEditorScreen({
@@ -60,7 +62,7 @@ class _TutorNoteEditorScreenState
     final editor = ref.watch(provider);
     final controller = ref.read(provider.notifier);
     final studyClass = ref.watch(studyClassProvider(widget.classId)).asData?.value;
-    final compact = MediaQuery.sizeOf(context).width < 620;
+    final compact = context.screenType == ScreenType.mobile;
 
     if (!editor.isLoading && widget.noteId != null && !_syncedLoadedNote) {
       _syncedLoadedNote = true;
@@ -73,67 +75,64 @@ class _TutorNoteEditorScreenState
       });
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppTopBar(
-        leading: IconButton(
-          tooltip: '나가기',
-          onPressed: () => _closeEditor(context, editor),
-          icon: const Icon(Icons.close),
-        ),
-        title: Text(
-          editor.status == NoteStatus.published ? '게시된 노트' : '노트 초안',
-        ),
-        actions: [
-          if (!compact)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Center(child: _SaveStatus(state: editor)),
-            ),
-          if (compact)
-            IconButton(
-              tooltip: '저장',
-              onPressed: editor.isSaving || editor.isLoading
-                  ? null
-                  : () => _save(context, controller),
-              icon: const Icon(Icons.save_outlined),
-            )
-          else
-            TextButton(
-              onPressed: editor.isSaving || editor.isLoading
-                  ? null
-                  : () => _save(context, controller),
-              child: const Text('저장'),
-            ),
-          const SizedBox(width: 4),
-          if (compact)
-            IconButton.filled(
-              tooltip:
-                  editor.status == NoteStatus.published ? '게시 취소' : '게시하기',
-              onPressed: editor.isSaving || editor.isLoading
-                  ? null
-                  : () => editor.status == NoteStatus.published
-                      ? _unpublish(context, controller)
-                      : _publish(context, controller, editor),
-              icon: Icon(
-                editor.status == NoteStatus.published
-                    ? Icons.visibility_off_outlined
-                    : Icons.publish_outlined,
-              ),
-            )
-          else
-            FilledButton(
-              onPressed: editor.isSaving || editor.isLoading
-                  ? null
-                  : () => editor.status == NoteStatus.published
-                      ? _unpublish(context, controller)
-                      : _publish(context, controller, editor),
-              child: Text(
-                editor.status == NoteStatus.published ? '게시 취소' : '게시하기',
-              ),
-            ),
-        ],
+    return AppResponsiveScaffold(
+      leading: IconButton(
+        tooltip: '나가기',
+        onPressed: () => _closeEditor(context, editor),
+        icon: const Icon(Icons.close),
       ),
+      title: Text(
+        editor.status == NoteStatus.published ? '게시된 노트' : '노트 초안',
+      ),
+      actions: [
+        if (!compact)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Center(child: _SaveStatus(state: editor)),
+          ),
+        if (compact)
+          IconButton(
+            tooltip: '저장',
+            onPressed: editor.isSaving || editor.isLoading
+                ? null
+                : () => _save(context, controller),
+            icon: const Icon(Icons.save_outlined),
+          )
+        else
+          TextButton(
+            onPressed: editor.isSaving || editor.isLoading
+                ? null
+                : () => _save(context, controller),
+            child: const Text('저장'),
+          ),
+        const SizedBox(width: 4),
+        if (compact)
+          IconButton.filled(
+            tooltip:
+                editor.status == NoteStatus.published ? '게시 취소' : '게시하기',
+            onPressed: editor.isSaving || editor.isLoading
+                ? null
+                : () => editor.status == NoteStatus.published
+                    ? _unpublish(context, controller)
+                    : _publish(context, controller, editor),
+            icon: Icon(
+              editor.status == NoteStatus.published
+                  ? Icons.visibility_off_outlined
+                  : Icons.publish_outlined,
+            ),
+          )
+        else
+          FilledButton(
+            onPressed: editor.isSaving || editor.isLoading
+                ? null
+                : () => editor.status == NoteStatus.published
+                    ? _unpublish(context, controller)
+                    : _publish(context, controller, editor),
+            child: Text(
+              editor.status == NoteStatus.published ? '게시 취소' : '게시하기',
+            ),
+          ),
+      ],
       body: editor.isLoading
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.coral),
@@ -364,12 +363,13 @@ class _TutorNoteEditorScreenState
         ],
       ),
     );
+    if (!context.mounted) return;
     if (action == null) {
       if (removeOnCancel) controller.removeBlock(blockId);
       return;
     }
 
-    final current = controller.state.quickChecksByBlockId[blockId]!;
+    final current = controller.current.quickChecksByBlockId[blockId]!;
     if (action == _QuizBlockAction.newQuickCheck) {
       final stamp = DateTime.now().microsecondsSinceEpoch;
       final isUnsavedQuickCheck = removeOnCancel &&
@@ -381,7 +381,7 @@ class _TutorNoteEditorScreenState
               quizId: 'quiz-$stamp',
               questionId: 'question-$stamp',
               classId: widget.classId,
-              noteId: controller.state.noteId ?? '',
+              noteId: controller.current.noteId ?? '',
               title: 'Quick Check',
               prompt: '',
               options: const ['', '', '', ''],
@@ -404,7 +404,7 @@ class _TutorNoteEditorScreenState
       context: context,
       builder: (_) => _QuizQuestionPickerDialog(
         classId: widget.classId,
-        noteId: controller.state.noteId ?? '',
+        noteId: controller.current.noteId ?? '',
       ),
     );
     if (selected == null) {

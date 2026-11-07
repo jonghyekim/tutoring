@@ -17,15 +17,61 @@ abstract final class AppRadius {
   static const card = 24.0;
 }
 
-/// Shared PC layout for every signed-in screen.
+/// Window width classes. Every responsive decision in the app uses one of
+/// these three; screens must not invent other width thresholds.
+enum ScreenType { mobile, tablet, desktop }
+
+/// mobile < 600, tablet 600–1199, desktop ≥ 1200 (logical pixels).
+abstract final class AppBreakpoints {
+  static const tablet = 600.0;
+  static const desktop = 1200.0;
+
+  static ScreenType of(double width) {
+    if (width < tablet) return ScreenType.mobile;
+    if (width < desktop) return ScreenType.tablet;
+    return ScreenType.desktop;
+  }
+}
+
+extension ScreenTypeContext on BuildContext {
+  /// Width class of the current window.
+  ScreenType get screenType =>
+      AppBreakpoints.of(MediaQuery.sizeOf(this).width);
+}
+
+/// Shared layout for every signed-in screen.
 ///
-/// Pages fill the whole window. Top bars, page bodies, and bottom strips share
-/// the same side padding, so buttons and headings line up between screens.
+/// The body is a centered column ([contentMaxWidth] by default); the rest of
+/// the window shows the page background. Top bars, page bodies, and bottom
+/// bars share the same side padding, so controls line up between screens.
 abstract final class AppLayout {
+  /// Side padding on tablet and desktop.
   static const horizontalPadding = AppSpacing.xl;
+
+  /// Side padding on mobile.
+  static const mobileHorizontalPadding = AppSpacing.lg;
+
   static const topBarHeight = 64.0;
   static const bodyTopPadding = 28.0;
   static const bodyBottomPadding = 80.0;
+
+  /// Default content column (Figma Page 2 centered column).
+  static const contentMaxWidth = 780.0;
+
+  /// Note reader column (Figma 06_Note_Reader).
+  static const readingMaxWidth = 720.0;
+
+  /// Home dashboard column (Figma 01_Home tablet container).
+  static const dashboardMaxWidth = 1024.0;
+
+  /// Fixed left class menu on desktop.
+  static const sidebarWidth = 280.0;
+
+  /// Smallest height of anything tappable on mobile.
+  static const minTouchHeight = 48.0;
+
+  static double horizontalPaddingFor(ScreenType type) =>
+      type == ScreenType.mobile ? mobileHorizontalPadding : horizontalPadding;
 }
 
 @immutable

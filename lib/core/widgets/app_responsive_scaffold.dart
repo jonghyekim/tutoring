@@ -1,0 +1,212 @@
+import 'package:flutter/material.dart';
+import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/theme/app_tokens.dart';
+import 'package:tutoring/core/widgets/app_page_frame.dart';
+
+/// Page frame for every signed-in screen.
+///
+/// * The [body] sits in a centered column that is at most [maxWidth] wide
+///   (780 by default); the rest of the window shows the page background.
+/// * A class [menu] is a drawer on mobile and tablet (opened by a menu button
+///   in the top bar) and a fixed left sidebar on desktop. When the screen
+///   passes its own [leading] widget, such as a back arrow, only the desktop
+///   sidebar is shown.
+/// * [bottomBar] is pinned under the body, keeps the column width, and sits
+///   above the system safe area.
+///
+/// Pass either [appBar] or the [title], [leading], [actions] trio; the latter
+/// builds an [AppTopBar].
+class AppResponsiveScaffold extends StatelessWidget {
+  const AppResponsiveScaffold({
+    super.key,
+    required this.body,
+    this.appBar,
+    this.title,
+    this.leading,
+    this.actions = const <Widget>[],
+    this.centerTitle = true,
+    this.menu,
+    this.menuIcon,
+    this.maxWidth = AppLayout.contentMaxWidth,
+    this.bottomBar,
+    this.bottomNavigationBar,
+    this.backgroundColor = AppColors.background,
+  });
+
+  final Widget body;
+  final PreferredSizeWidget? appBar;
+  final Widget? title;
+  final Widget? leading;
+  final List<Widget> actions;
+  final bool centerTitle;
+
+  /// Class navigation. Drawer below desktop, sidebar on desktop.
+  final Widget? menu;
+
+  /// Icon of the drawer button; defaults to [Icons.menu].
+  final Widget? menuIcon;
+
+  final double maxWidth;
+
+  /// Content of the pinned bottom bar (for example a `PrimaryButton`).
+  final Widget? bottomBar;
+
+  /// Full-width bar below everything, such as the home tab bar.
+  final Widget? bottomNavigationBar;
+
+  final Color backgroundColor;
+
+  /// True when [context] is inside a [menu] shown as a drawer.
+  static bool isMenuDrawer(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_MenuScope>()?.isDrawer ?? false;
+
+  /// Closes the menu when it is a drawer. Does nothing for the sidebar.
+  static void closeMenu(BuildContext context) {
+    if (isMenuDrawer(context)) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenType = context.screenType;
+    final hasSidebar = menu != null && screenType == ScreenType.desktop;
+    final hasDrawer =
+        menu != null && !hasSidebar && appBar == null && leading == null;
+
+    final topBar =
+        appBar ??
+        AppTopBar(
+          leading: leading ?? (hasDrawer ? _DrawerButton(icon: menuIcon) : null),
+          title: title,
+          actions: actions,
+          centerTitle: centerTitle,
+        );
+
+    Widget content = _CenteredColumn(maxWidth: maxWidth, child: body);
+    if (bottomBar != null) {
+      content = Column(
+        children: [
+          Expanded(child: content),
+          _BottomDock(maxWidth: maxWidth, child: bottomBar!),
+        ],
+      );
+    }
+    if (hasSidebar) {
+      content = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Sidebar(child: _MenuScope(isDrawer: false, child: menu!)),
+          Expanded(child: content),
+        ],
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: backgroundColor,
+      appBar: topBar,
+      drawer:
+          hasDrawer
+              ? Drawer(
+                backgroundColor: AppColors.background,
+                child: _MenuScope(isDrawer: true, child: menu!),
+              )
+              : null,
+      body: content,
+      bottomNavigationBar: bottomNavigationBar,
+    );
+  }
+}
+
+class _MenuScope extends InheritedWidget {
+  const _MenuScope({required this.isDrawer, required super.child});
+
+  final bool isDrawer;
+
+  @override
+  bool updateShouldNotify(_MenuScope oldWidget) =>
+      isDrawer != oldWidget.isDrawer;
+}
+
+class _DrawerButton extends StatelessWidget {
+  const _DrawerButton({this.icon});
+
+  final Widget? icon;
+
+  @override
+  Widget build(BuildContext context) => Builder(
+    builder:
+        (context) => IconButton(
+          tooltip: '클래스 메뉴',
+          onPressed: () => Scaffold.of(context).openDrawer(),
+          icon: icon ?? const Icon(Icons.menu),
+        ),
+  );
+}
+
+/// Gives the child the full height and at most [maxWidth], centered.
+class _CenteredColumn extends StatelessWidget {
+  const _CenteredColumn({required this.maxWidth, required this.child});
+
+  final double maxWidth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      child: SizedBox.expand(child: child),
+    ),
+  );
+}
+
+class _Sidebar extends StatelessWidget {
+  const _Sidebar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: AppLayout.sidebarWidth,
+    child: Material(
+      color: AppColors.surface,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(right: BorderSide(color: AppColors.homeDivider)),
+        ),
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// Full-width surface whose content keeps the column width.
+class _BottomDock extends StatelessWidget {
+  const _BottomDock({required this.maxWidth, required this.child});
+
+  final double maxWidth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.background,
+    child: DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: AppColors.homeDivider)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppLayout.horizontalPaddingFor(context.screenType),
+                vertical: AppSpacing.sm,
+              ),
+              child: SizedBox(width: double.infinity, child: child),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}

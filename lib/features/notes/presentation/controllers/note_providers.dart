@@ -223,7 +223,7 @@ class AnnotationController extends AsyncNotifier<void> {
             ),
       );
 
-  Future<bool> _run(Future<Object?> Function() action) async {
+  Future<bool> _run(Future<void> Function() action) async {
     if (state.isLoading) return false;
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {

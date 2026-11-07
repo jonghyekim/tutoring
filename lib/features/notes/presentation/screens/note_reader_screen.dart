@@ -16,6 +16,7 @@ import 'package:tutoring/features/notes/presentation/controllers/note_providers.
 import 'package:tutoring/features/notes/presentation/services/note_pdf_export_service.dart';
 import 'package:tutoring/features/notes/presentation/widgets/block_annotation_surface.dart';
 import 'package:tutoring/features/quizzes/presentation/widgets/quick_check_solver.dart';
+import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
 
 class NoteReaderScreen extends ConsumerWidget {
   const NoteReaderScreen({
@@ -65,92 +66,90 @@ class NoteReaderScreen extends ConsumerWidget {
       );
     });
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppTopBar(
-        leading: IconButton(
-          tooltip: '노트 목록으로 돌아가기',
-          onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back),
-        ),
-        title: Text(note.asData?.value?.title ?? '학습 노트'),
-        actions: [
-          IconButton(
-            tooltip: bookmark == null ? '북마크 저장' : '북마크 제거',
-            onPressed: actionState.isLoading || !annotations.hasValue
-                ? null
-                : () => ref
-                    .read(annotationControllerProvider.notifier)
-                    .toggleBookmark(
-                      userId: user.uid,
-                      classId: classId,
-                      noteId: noteId,
-                      bookmark: bookmark,
-                    ),
-            icon: Icon(
-              bookmark == null ? Icons.bookmark_border : Icons.bookmark,
-              color: bookmark == null
-                  ? AppColors.textSecondary
-                  : AppColors.coralDark,
-            ),
+    return AppResponsiveScaffold(
+      maxWidth: AppLayout.readingMaxWidth,
+      leading: IconButton(
+        tooltip: '노트 목록으로 돌아가기',
+        onPressed: () => context.pop(),
+        icon: const Icon(Icons.arrow_back),
+      ),
+      title: Text(note.asData?.value?.title ?? '학습 노트'),
+      actions: [
+        IconButton(
+          tooltip: bookmark == null ? '북마크 저장' : '북마크 제거',
+          onPressed: actionState.isLoading || !annotations.hasValue
+              ? null
+              : () => ref
+                  .read(annotationControllerProvider.notifier)
+                  .toggleBookmark(
+                    userId: user.uid,
+                    classId: classId,
+                    noteId: noteId,
+                    bookmark: bookmark,
+                  ),
+          icon: Icon(
+            bookmark == null ? Icons.bookmark_border : Icons.bookmark,
+            color: bookmark == null
+                ? AppColors.textSecondary
+                : AppColors.coralDark,
           ),
-          PopupMenuButton<String>(
-            tooltip: '더보기',
-            onSelected: (value) async {
-              if (value == 'annotations') {
-                _showAnnotationSummary(context, annotationItems);
-              } else if (value == 'visibility') {
-                ref
-                    .read(noteAnnotationSessionProvider(sessionKey).notifier)
-                    .toggleVisibility();
-              } else if (value == 'pdf-personal' || value == 'pdf-tutor') {
-                final studyNote = note.asData?.value;
-                final noteBlocks = blocks.asData?.value;
-                if (studyNote == null || noteBlocks == null) {
+        ),
+        PopupMenuButton<String>(
+          tooltip: '더보기',
+          onSelected: (value) async {
+            if (value == 'annotations') {
+              _showAnnotationSummary(context, annotationItems);
+            } else if (value == 'visibility') {
+              ref
+                  .read(noteAnnotationSessionProvider(sessionKey).notifier)
+                  .toggleVisibility();
+            } else if (value == 'pdf-personal' || value == 'pdf-tutor') {
+              final studyNote = note.asData?.value;
+              final noteBlocks = blocks.asData?.value;
+              if (studyNote == null || noteBlocks == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('노트를 모두 불러온 뒤 다시 시도해주세요.')),
+                );
+                return;
+              }
+              try {
+                await const NotePdfExportService().export(
+                  note: studyNote,
+                  classTitle: studyClass?.title ?? 'StudyTogether',
+                  blocks: noteBlocks,
+                  annotations: annotationItems,
+                  includePersonalAnnotations: value == 'pdf-personal',
+                );
+              } catch (_) {
+                if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('노트를 모두 불러온 뒤 다시 시도해주세요.')),
+                    const SnackBar(content: Text('PDF를 만들지 못했어요. 다시 시도해주세요.')),
                   );
-                  return;
-                }
-                try {
-                  await const NotePdfExportService().export(
-                    note: studyNote,
-                    classTitle: studyClass?.title ?? 'StudyTogether',
-                    blocks: noteBlocks,
-                    annotations: annotationItems,
-                    includePersonalAnnotations: value == 'pdf-personal',
-                  );
-                } catch (_) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('PDF를 만들지 못했어요. 다시 시도해주세요.')),
-                    );
-                  }
                 }
               }
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(
-                value: 'annotations',
-                child: Text('내 학습 기록 보기'),
-              ),
-              PopupMenuItem(
-                value: 'visibility',
-                child: Text(session.annotationsVisible ? '내 필기 숨기기' : '내 필기 보이기'),
-              ),
-              const PopupMenuDivider(),
-              const PopupMenuItem(
-                value: 'pdf-personal',
-                child: Text('PDF · 튜터 노트 + 내 필기'),
-              ),
-              const PopupMenuItem(
-                value: 'pdf-tutor',
-                child: Text('PDF · 튜터 노트만'),
-              ),
-            ],
-          ),
-        ],
-      ),
+            }
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(
+              value: 'annotations',
+              child: Text('내 학습 기록 보기'),
+            ),
+            PopupMenuItem(
+              value: 'visibility',
+              child: Text(session.annotationsVisible ? '내 필기 숨기기' : '내 필기 보이기'),
+            ),
+            const PopupMenuDivider(),
+            const PopupMenuItem(
+              value: 'pdf-personal',
+              child: Text('PDF · 튜터 노트 + 내 필기'),
+            ),
+            const PopupMenuItem(
+              value: 'pdf-tutor',
+              child: Text('PDF · 튜터 노트만'),
+            ),
+          ],
+        ),
+      ],
       body: Column(
         children: [
           _ReaderModeBar(sessionKey: sessionKey, state: session),

@@ -49,3 +49,7 @@ app.*.map.json
 
 # Local run notes
 HOW_TO_RUN.md
+
+# Claude 작업용 메모 (로컬 전용)
+IMPLEMENTATION_GAPS.md
+CLAUDE_PROMPTS.md

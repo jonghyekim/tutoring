@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/theme/app_tokens.dart';
 
 /// Keeps the mobile auth composition readable on wide browser viewports.
 class AdaptiveAuthFrame extends StatelessWidget {
@@ -11,7 +12,9 @@ class AdaptiveAuthFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 600) return child;
+        if (AppBreakpoints.of(constraints.maxWidth) == ScreenType.mobile) {
+          return child;
+        }
         return ColoredBox(
           color: AppColors.softGray,
           child: Center(
