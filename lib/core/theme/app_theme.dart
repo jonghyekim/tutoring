@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/theme/app_page_transitions.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
 
 abstract final class AppTheme {
@@ -12,6 +13,7 @@ abstract final class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      pageTransitionsTheme: instantPageTransitions(),
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.coral,

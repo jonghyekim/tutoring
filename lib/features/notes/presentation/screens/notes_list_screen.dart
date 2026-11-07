@@ -43,11 +43,6 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
                 studyClass: loadedClass,
                 selected: ClassMenuItem.notes,
               ),
-      leading: IconButton(
-        tooltip: '클래스로 돌아가기',
-        onPressed: () => context.pop(),
-        icon: const Icon(Icons.arrow_back),
-      ),
       title: Text(loadedClass?.title ?? '학습 노트'),
       body: notes.when(
         loading: () => const _NotesLoading(),

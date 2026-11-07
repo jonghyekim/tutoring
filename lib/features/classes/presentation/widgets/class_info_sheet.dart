@@ -1,0 +1,141 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/theme/app_tokens.dart';
+import 'package:tutoring/core/widgets/app_adaptive_sheet.dart';
+import 'package:tutoring/features/classes/domain/entities/study_class.dart';
+
+/// Read-only class summary: name, description, tutor, members, invite code.
+Future<void> showClassInfoSheet(BuildContext context, StudyClass studyClass) =>
+    showAppSheet<void>(
+      context: context,
+      builder: (context) => ClassInfoSheet(studyClass: studyClass),
+    );
+
+class ClassInfoSheet extends StatelessWidget {
+  const ClassInfoSheet({super.key, required this.studyClass});
+
+  final StudyClass studyClass;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.xl,
+      AppSpacing.md,
+      AppSpacing.xl,
+      AppSpacing.xl,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          '클래스 정보',
+          style: TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          studyClass.title,
+          style: const TextStyle(
+            color: AppColors.homeInk,
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          studyClass.description.isEmpty
+              ? '함께 배우고 기록하는 스터디 클래스입니다.'
+              : studyClass.description,
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 14,
+            height: 1.5,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _InfoRow(label: '튜터', value: studyClass.tutorName),
+        const Divider(height: AppSpacing.lg, color: AppColors.homeDivider),
+        _InfoRow(label: '참여 인원', value: '${studyClass.memberCount}명'),
+        const Divider(height: AppSpacing.lg, color: AppColors.homeDivider),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                '참여 코드',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              ),
+            ),
+            SelectableText(
+              studyClass.inviteCode,
+              style: const TextStyle(
+                color: AppColors.homeBrown,
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1,
+              ),
+            ),
+            IconButton(
+              tooltip: '참여 코드 복사',
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                await Clipboard.setData(
+                  ClipboardData(text: studyClass.inviteCode),
+                );
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('참여 코드를 복사했어요.')),
+                );
+              },
+              icon: const Icon(Icons.copy, size: 18),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.coral,
+            foregroundColor: AppColors.surface,
+            minimumSize: const Size(0, AppLayout.minTouchHeight),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: const Text('닫기'),
+        ),
+      ],
+    ),
+  );
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          label,
+          style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+        ),
+      ),
+      Text(
+        value,
+        style: const TextStyle(
+          color: AppColors.homeInk,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ],
+  );
+}

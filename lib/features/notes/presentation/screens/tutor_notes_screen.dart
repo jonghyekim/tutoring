@@ -35,11 +35,6 @@ class TutorNotesScreen extends ConsumerWidget {
                 studyClass: studyClass,
                 selected: ClassMenuItem.notes,
               ),
-      leading: IconButton(
-        tooltip: '클래스로 돌아가기',
-        onPressed: () => context.pop(),
-        icon: const Icon(Icons.arrow_back),
-      ),
       title: Text(studyClass?.title ?? '노트 관리'),
       body: notes.when(
         loading: () => const Center(

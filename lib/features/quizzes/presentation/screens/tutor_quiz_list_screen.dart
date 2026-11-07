@@ -36,11 +36,6 @@ class TutorQuizListScreen extends ConsumerWidget {
                 studyClass: studyClass,
                 selected: ClassMenuItem.quizzes,
               ),
-      leading: IconButton(
-        tooltip: '클래스로 돌아가기',
-        onPressed: () => context.pop(),
-        icon: const Icon(Icons.arrow_back),
-      ),
       title: Text(studyClass?.title ?? '퀴즈 관리'),
       body: quizzes.when(
         loading: () => const Center(

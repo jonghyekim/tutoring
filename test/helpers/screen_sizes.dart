@@ -24,15 +24,18 @@ extension ScreenSizeTester on WidgetTester {
     addTearDown(view.reset);
   }
 
-  /// Pumps [app] at [size] and lets asset loads and streams settle.
+  /// Pumps [app] at [size] and lets asset loads and streams settle. Screens
+  /// that mount their content after a first async load (profile, class) need
+  /// the extra frames for their own streams to arrive.
   Future<void> pumpAtSize(Widget app, Size size) async {
     setScreenSize(size);
     await runAsync(() async {
       await pumpWidget(app);
       await Future<void>.delayed(const Duration(milliseconds: 150));
     });
-    await pump();
-    await pump(const Duration(milliseconds: 400));
+    for (var frame = 0; frame < 4; frame++) {
+      await pump(const Duration(milliseconds: 100));
+    }
   }
 }
 

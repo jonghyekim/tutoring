@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tutoring/core/theme/app_scroll_behavior.dart';
 import 'package:tutoring/core/theme/app_theme.dart';
 import 'package:tutoring/features/auth/domain/entities/auth_user.dart';
 import 'package:tutoring/features/auth/domain/entities/user_profile.dart';
@@ -470,5 +471,9 @@ Widget buildSignedInApp({
       ),
     ),
   ],
-  child: MaterialApp(theme: AppTheme.light, home: home),
+  child: MaterialApp(
+    theme: AppTheme.light,
+    scrollBehavior: const AppScrollBehavior(),
+    home: home,
+  ),
 );
