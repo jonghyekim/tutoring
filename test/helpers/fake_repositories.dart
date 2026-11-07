@@ -718,6 +718,74 @@ class FakeReviewRepository implements ReviewRepository {
   }
 }
 
+/// Provider overrides that replace every repository with a fake; the shape
+/// behind [buildSignedInApp], exposed for tests that need the real router.
+List<Override> signedInOverrides({
+  required AuthUser user,
+  UserRole role = UserRole.tutee,
+  UserProfile? profile,
+  List<StudyClass>? classes,
+  List<ClassMember>? members,
+  List<StudyNote>? notes,
+  List<NoteBlock>? blocks,
+  List<StudyAnnotation>? annotations,
+  FakeAnnotationRepository? annotationRepository,
+  List<StudyQuiz>? quizzes,
+  List<QuizQuestion>? questions,
+  List<QuizAttempt>? attempts,
+  FakeReviewRepository? reviews,
+  List<Override> extraOverrides = const [],
+  List<String>? log,
+  bool failReauth = false,
+}) => [
+  ...extraOverrides,
+  authRepositoryProvider.overrideWithValue(
+    FakeAuthRepository(
+      user: user,
+      profile: profile ?? profileFor(user, role),
+      log: log,
+      failReauth: failReauth,
+    ),
+  ),
+  classRepositoryProvider.overrideWithValue(
+    FakeClassRepository(classes ?? [sampleClass()], members: members, log: log),
+  ),
+  noteRepositoryProvider.overrideWithValue(
+    FakeNoteRepository(
+      notes ??
+          [
+            sampleNote(id: 'note-3', week: 3),
+            sampleNote(id: 'note-2', week: 2),
+            sampleNote(id: 'note-1', week: 1, status: NoteStatus.draft),
+          ],
+      blocks: blocks ?? const [],
+    ),
+  ),
+  annotationRepositoryProvider.overrideWithValue(
+    annotationRepository ??
+        FakeAnnotationRepository(annotations ?? const [], log),
+  ),
+  quizRepositoryProvider.overrideWithValue(
+    FakeQuizRepository(
+      quizzes ??
+          [
+            sampleQuiz(id: 'quiz-1'),
+            sampleQuiz(id: 'quiz-2', status: QuizStatus.draft),
+          ],
+      questions: questions ?? sampleQuestions(),
+    ),
+  ),
+  reviewRepositoryProvider.overrideWithValue(
+    reviews ?? FakeReviewRepository(null, log),
+  ),
+  quizAttemptRepositoryProvider.overrideWithValue(
+    FakeQuizAttemptRepository(
+      attempts ?? [sampleAttempt(id: 'attempt-1', quizId: 'quiz-1')],
+      log: log,
+    ),
+  ),
+];
+
 /// A signed-in app shell with every repository replaced by a fake. Pass
 /// [home] for one screen, or [router] when the test navigates between routes.
 Widget buildSignedInApp({
@@ -725,6 +793,7 @@ Widget buildSignedInApp({
   GoRouter? router,
   required AuthUser user,
   UserRole role = UserRole.tutee,
+  UserProfile? profile,
   List<StudyClass>? classes,
   List<ClassMember>? members,
   List<StudyNote>? notes,
@@ -739,58 +808,24 @@ Widget buildSignedInApp({
   List<String>? log,
   bool failReauth = false,
 }) => ProviderScope(
-  overrides: [
-    ...extraOverrides,
-    authRepositoryProvider.overrideWithValue(
-      FakeAuthRepository(
-        user: user,
-        profile: profileFor(user, role),
-        log: log,
-        failReauth: failReauth,
-      ),
-    ),
-    classRepositoryProvider.overrideWithValue(
-      FakeClassRepository(
-        classes ?? [sampleClass()],
-        members: members,
-        log: log,
-      ),
-    ),
-    noteRepositoryProvider.overrideWithValue(
-      FakeNoteRepository(
-        notes ??
-            [
-              sampleNote(id: 'note-3', week: 3),
-              sampleNote(id: 'note-2', week: 2),
-              sampleNote(id: 'note-1', week: 1, status: NoteStatus.draft),
-            ],
-        blocks: blocks ?? const [],
-      ),
-    ),
-    annotationRepositoryProvider.overrideWithValue(
-      annotationRepository ??
-          FakeAnnotationRepository(annotations ?? const [], log),
-    ),
-    quizRepositoryProvider.overrideWithValue(
-      FakeQuizRepository(
-        quizzes ??
-            [
-              sampleQuiz(id: 'quiz-1'),
-              sampleQuiz(id: 'quiz-2', status: QuizStatus.draft),
-            ],
-        questions: questions ?? sampleQuestions(),
-      ),
-    ),
-    reviewRepositoryProvider.overrideWithValue(
-      reviews ?? FakeReviewRepository(null, log),
-    ),
-    quizAttemptRepositoryProvider.overrideWithValue(
-      FakeQuizAttemptRepository(
-        attempts ?? [sampleAttempt(id: 'attempt-1', quizId: 'quiz-1')],
-        log: log,
-      ),
-    ),
-  ],
+  overrides: signedInOverrides(
+    user: user,
+    role: role,
+    profile: profile,
+    classes: classes,
+    members: members,
+    notes: notes,
+    blocks: blocks,
+    annotations: annotations,
+    annotationRepository: annotationRepository,
+    quizzes: quizzes,
+    questions: questions,
+    attempts: attempts,
+    reviews: reviews,
+    extraOverrides: extraOverrides,
+    log: log,
+    failReauth: failReauth,
+  ),
   child:
       router != null
           ? MaterialApp.router(

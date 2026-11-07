@@ -22,10 +22,21 @@ import 'package:tutoring/features/reviews/presentation/screens/class_review_scre
 import 'package:tutoring/features/reviews/presentation/screens/review_session_screen.dart';
 import 'package:tutoring/features/reviews/presentation/screens/review_detail_screen.dart';
 
+/// Whether the stored profile already has a role. A failed read (offline,
+/// permissions) counts as "no role" so the user still reaches a screen.
+Future<bool> _hasRole(Ref ref, String uid) async {
+  try {
+    final profile = await ref.read(userProfileProvider(uid).future);
+    return profile?.role != null;
+  } catch (_) {
+    return false;
+  }
+}
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: AppRoutes.onboarding,
-    redirect: (context, state) {
+    redirect: (context, state) async {
       final authState = ref.read(authStateProvider);
       final user = authState.asData?.value;
       final protected =
@@ -35,6 +46,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           state.matchedLocation.startsWith('/my');
       if (protected && user == null && !authState.isLoading) {
         return AppRoutes.login;
+      }
+      // Role selection is a one-time step: a user whose profile already
+      // carries a role lands on the home instead (role changes live in 마이).
+      if (user != null && state.matchedLocation == AppRoutes.roleSelection) {
+        if (await _hasRole(ref, user.uid)) return AppRoutes.home;
       }
       return null;
     },
