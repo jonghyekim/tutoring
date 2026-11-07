@@ -19,6 +19,8 @@ import 'package:tutoring/features/home/presentation/widgets/home_bottom_nav.dart
 import 'package:tutoring/features/home/presentation/widgets/home_search_sheet.dart';
 import 'package:tutoring/features/notes/domain/entities/study_note.dart';
 import 'package:tutoring/features/notes/presentation/controllers/note_providers.dart';
+import 'package:tutoring/features/notifications/presentation/controllers/notification_providers.dart';
+import 'package:tutoring/features/notifications/presentation/widgets/notification_sheet.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_attempt.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_providers.dart';
 import 'package:tutoring/features/reviews/domain/entities/review_item.dart';
@@ -52,7 +54,7 @@ class HomeScreen extends ConsumerWidget {
     return AppResponsiveScaffold(
       maxWidth: AppLayout.dashboardMaxWidth,
       appBar: _HomeHeader(
-        onBellPressed: () => _showMessage(context, '알림은 준비 중이에요.'),
+        userId: userId,
         onSearchPressed: () => showHomeSearchSheet(context, userId: userId),
       ),
       body: RefreshIndicator(
@@ -123,12 +125,9 @@ class HomeScreen extends ConsumerWidget {
 }
 
 class _HomeHeader extends StatelessWidget implements PreferredSizeWidget {
-  const _HomeHeader({
-    required this.onBellPressed,
-    required this.onSearchPressed,
-  });
+  const _HomeHeader({required this.userId, required this.onSearchPressed});
 
-  final VoidCallback onBellPressed;
+  final String userId;
   final VoidCallback onSearchPressed;
 
   @override
@@ -172,11 +171,7 @@ class _HomeHeader extends StatelessWidget implements PreferredSizeWidget {
       ),
       title: compact ? null : const Text('내 클래스'),
       actions: [
-        _AssetIconButton(
-          asset: '$_assetRoot/bell.svg',
-          tooltip: '알림',
-          onPressed: onBellPressed,
-        ),
+        _BellButton(userId: userId),
         _AssetIconButton(
           asset: '$_assetRoot/search.svg',
           tooltip: '검색',
@@ -209,6 +204,54 @@ class _HomeHeader extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Bell with the unread count; opens the notification sheet.
+class _BellButton extends ConsumerWidget {
+  const _BellButton({required this.userId});
+
+  final String userId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unread = ref.watch(unreadNotificationCountProvider(userId));
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        _AssetIconButton(
+          asset: '$_assetRoot/bell.svg',
+          tooltip: '알림',
+          onPressed: () => showNotificationSheet(context, userId: userId),
+        ),
+        if (unread > 0)
+          Positioned(
+            right: 2,
+            top: 2,
+            child: IgnorePointer(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.coral,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.background, width: 2),
+                ),
+                child: Text(
+                  unread > 99 ? '99+' : '$unread',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    height: 1,
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

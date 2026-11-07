@@ -5,6 +5,7 @@ import 'package:tutoring/features/notes/domain/entities/note_status.dart';
 import 'package:tutoring/features/notes/domain/entities/quick_check.dart';
 import 'package:tutoring/features/notes/domain/entities/study_annotation.dart';
 import 'package:tutoring/features/notes/domain/entities/study_note.dart';
+import 'package:tutoring/features/notifications/presentation/controllers/notification_writer.dart';
 
 export 'package:tutoring/features/notes/data/note_data_providers.dart'
     show annotationRepositoryProvider, noteRepositoryProvider;
@@ -127,6 +128,13 @@ class NoteActionController extends AsyncNotifier<void> {
         noteId: noteId,
         status: NoteStatus.published,
       );
+      await ref
+          .read(notificationWriterProvider)
+          .notePublished(
+            classId: classId,
+            noteId: noteId,
+            noteTitle: note.title,
+          );
       state = const AsyncData<void>(null);
       return null;
     } catch (error, stackTrace) {

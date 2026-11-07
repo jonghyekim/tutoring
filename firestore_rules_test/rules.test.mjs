@@ -334,3 +334,43 @@ describe('classes/{classId} memberCount', () => {
     await assertFails(update(as(OTHER_TUTEE), 4));
   });
 });
+
+describe('classes/{classId}/notifications', () => {
+  const ref = (db, id = 'n-1') => doc(db, 'classes', CLASS_ID, 'notifications', id);
+  const notification = (overrides = {}) => ({
+    classId: CLASS_ID,
+    type: 'notePublished',
+    title: '새 노트가 게시됐어요',
+    body: 'Dictionary',
+    actorId: TUTOR,
+    actorName: '김튜터',
+    targetId: 'note-1',
+    createdAt: Timestamp.now(),
+    ...overrides,
+  });
+
+  test('the tutor announces a published note or quiz', async () => {
+    await assertSucceeds(setDoc(ref(as(TUTOR)), notification()));
+    await assertSucceeds(setDoc(ref(as(TUTOR), 'n-2'), notification({ type: 'quizPublished', targetId: 'quiz-1' })));
+  });
+
+  test('a student cannot announce publishes, but can announce their own join', async () => {
+    await assertFails(setDoc(ref(as(TUTEE)), notification({ actorId: TUTEE })));
+    await assertSucceeds(setDoc(ref(as(TUTEE)), notification({ type: 'memberJoined', actorId: TUTEE, actorName: '이튜티', targetId: TUTEE })));
+  });
+
+  test('actorId must be the writer and non-members cannot write', async () => {
+    await assertFails(setDoc(ref(as(TUTOR)), notification({ actorId: TUTEE })));
+    await assertFails(setDoc(ref(as(STRANGER)), notification({ type: 'memberJoined', actorId: STRANGER })));
+  });
+
+  test('members read, strangers cannot, and nothing is edited afterwards', async () => {
+    await seed((db) => setDoc(ref(db), notification()));
+    await assertSucceeds(getDoc(ref(as(TUTEE))));
+    await assertSucceeds(getDoc(ref(as(TUTOR))));
+    await assertFails(getDoc(ref(as(STRANGER))));
+    await assertFails(setDoc(ref(as(TUTOR)), notification({ title: '수정' })));
+    await assertFails(deleteDoc(ref(as(TUTEE))));
+    await assertSucceeds(deleteDoc(ref(as(TUTOR))));
+  });
+});

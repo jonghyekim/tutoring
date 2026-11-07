@@ -18,6 +18,10 @@ import 'package:tutoring/features/notes/domain/entities/study_note.dart';
 import 'package:tutoring/features/notes/domain/repositories/annotation_repository.dart';
 import 'package:tutoring/features/notes/domain/repositories/note_repository.dart';
 import 'package:tutoring/features/notes/presentation/controllers/note_providers.dart';
+import 'package:tutoring/features/notifications/domain/entities/app_notification.dart';
+import 'package:tutoring/features/notifications/domain/repositories/notification_repository.dart';
+import 'package:tutoring/features/notifications/presentation/controllers/notification_providers.dart';
+import 'package:tutoring/features/notes/domain/entities/quick_check.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_answer.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_attempt.dart';
@@ -352,6 +356,18 @@ class FakeClassRepository implements ClassRepository {
   }
 
   @override
+  Future<StudyClass> joinClass({
+    required String userId,
+    required String userName,
+    required String inviteCode,
+  }) async {
+    final match = classes.where((c) => c.inviteCode == inviteCode);
+    if (match.isEmpty) throw StateError('invite-code-not-found');
+    log.add('classes.join:${match.first.id}');
+    return match.first;
+  }
+
+  @override
   Future<void> updateMemberName({
     required String userId,
     required String name,
@@ -381,10 +397,12 @@ class FakeClassRepository implements ClassRepository {
 }
 
 class FakeNoteRepository implements NoteRepository {
-  FakeNoteRepository(this.notes, {this.blocks = const []});
+  FakeNoteRepository(this.notes, {this.blocks = const [], List<String>? log})
+    : log = log ?? [];
 
   final List<StudyNote> notes;
   final List<NoteBlock> blocks;
+  final List<String> log;
 
   @override
   Stream<List<StudyNote>> watchPublishedNotes(String classId) =>
@@ -397,6 +415,26 @@ class FakeNoteRepository implements NoteRepository {
   Future<StudyNote?> getNote(String classId, String noteId) async => notes
       .cast<StudyNote?>()
       .firstWhere((note) => note!.id == noteId, orElse: () => null);
+
+  @override
+  Future<StudyNote?> getNoteForAuthor(String classId, String noteId) =>
+      getNote(classId, noteId);
+
+  @override
+  Future<void> setNoteStatus({
+    required String classId,
+    required String noteId,
+    required NoteStatus status,
+  }) async {
+    log.add('notes.status:$noteId:${status.name}');
+  }
+
+  @override
+  Future<QuickCheck?> getQuickCheck({
+    required String classId,
+    required String quizId,
+    required String questionId,
+  }) async => null;
 
   List<NoteBlock> _blocksOf(String noteId) =>
       blocks.where((block) => block.noteId == noteId).toList(growable: false);
@@ -499,10 +537,24 @@ class FakeAnnotationRepository implements AnnotationRepository {
 }
 
 class FakeQuizRepository implements QuizRepository {
-  FakeQuizRepository(this.quizzes, {this.questions = const []});
+  FakeQuizRepository(
+    this.quizzes, {
+    this.questions = const [],
+    List<String>? log,
+  }) : log = log ?? [];
 
   final List<StudyQuiz> quizzes;
   final List<QuizQuestion> questions;
+  final List<String> log;
+
+  @override
+  Future<void> setQuizStatus({
+    required String classId,
+    required String quizId,
+    required QuizStatus status,
+  }) async {
+    log.add('quizzes.status:$quizId:${status.name}');
+  }
 
   @override
   Stream<List<StudyQuiz>> watchAllQuizzes(String classId) =>
@@ -718,6 +770,67 @@ class FakeReviewRepository implements ReviewRepository {
   }
 }
 
+AppNotification sampleNotification({
+  required String id,
+  required NotificationType type,
+  String classId = 'class-1',
+  String actorId = 'tutor-1',
+  String? targetId = 'note-3',
+  String title = '새 노트가 게시됐어요',
+  String body = 'Week 3 · 딕셔너리와 집합 자료형 정리',
+  DateTime? createdAt,
+}) => AppNotification(
+  id: id,
+  classId: classId,
+  type: type,
+  title: title,
+  body: body,
+  actorId: actorId,
+  actorName: '김튜터',
+  targetId: targetId,
+  createdAt: createdAt ?? testDate,
+);
+
+/// In-memory notifications; writes land in [items] and [log].
+class FakeNotificationRepository implements NotificationRepository {
+  FakeNotificationRepository({
+    List<AppNotification> items = const [],
+    this.seenAt,
+    List<String>? log,
+    this.failWrites = false,
+  }) : items = [...items],
+       log = log ?? [];
+
+  final List<AppNotification> items;
+  DateTime? seenAt;
+  final List<String> log;
+  final bool failWrites;
+
+  @override
+  Stream<List<AppNotification>> watchClassNotifications(String classId) =>
+      Stream.value(
+        items.where((item) => item.classId == classId).toList(growable: false),
+      );
+
+  @override
+  Future<void> create(AppNotification notification) async {
+    if (failWrites) throw StateError('permission-denied');
+    items.add(notification);
+    log.add(
+      'notifications.create:${notification.type.name}:${notification.classId}',
+    );
+  }
+
+  @override
+  Stream<DateTime?> watchSeenAt(String userId) => Stream.value(seenAt);
+
+  @override
+  Future<void> markSeen({required String userId, required DateTime at}) async {
+    seenAt = at;
+    log.add('notifications.seen');
+  }
+}
+
 /// Provider overrides that replace every repository with a fake; the shape
 /// behind [buildSignedInApp], exposed for tests that need the real router.
 List<Override> signedInOverrides({
@@ -734,11 +847,17 @@ List<Override> signedInOverrides({
   List<QuizQuestion>? questions,
   List<QuizAttempt>? attempts,
   FakeReviewRepository? reviews,
+  List<AppNotification>? notifications,
+  FakeNotificationRepository? notificationRepository,
   List<Override> extraOverrides = const [],
   List<String>? log,
   bool failReauth = false,
 }) => [
   ...extraOverrides,
+  notificationRepositoryProvider.overrideWithValue(
+    notificationRepository ??
+        FakeNotificationRepository(items: notifications ?? const [], log: log),
+  ),
   authRepositoryProvider.overrideWithValue(
     FakeAuthRepository(
       user: user,
@@ -759,6 +878,7 @@ List<Override> signedInOverrides({
             sampleNote(id: 'note-1', week: 1, status: NoteStatus.draft),
           ],
       blocks: blocks ?? const [],
+      log: log,
     ),
   ),
   annotationRepositoryProvider.overrideWithValue(
@@ -773,6 +893,7 @@ List<Override> signedInOverrides({
             sampleQuiz(id: 'quiz-2', status: QuizStatus.draft),
           ],
       questions: questions ?? sampleQuestions(),
+      log: log,
     ),
   ),
   reviewRepositoryProvider.overrideWithValue(
@@ -804,6 +925,8 @@ Widget buildSignedInApp({
   List<QuizQuestion>? questions,
   List<QuizAttempt>? attempts,
   FakeReviewRepository? reviews,
+  List<AppNotification>? notifications,
+  FakeNotificationRepository? notificationRepository,
   List<Override> extraOverrides = const [],
   List<String>? log,
   bool failReauth = false,
@@ -822,6 +945,8 @@ Widget buildSignedInApp({
     questions: questions,
     attempts: attempts,
     reviews: reviews,
+    notifications: notifications,
+    notificationRepository: notificationRepository,
     extraOverrides: extraOverrides,
     log: log,
     failReauth: failReauth,

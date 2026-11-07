@@ -182,6 +182,30 @@ service cloud.firestore {
       }
 
 
+      // In-app notifications of the class: tutors announce publishes,
+      // a joining student announces themself. Members read, nobody edits.
+      match /notifications/{notificationId} {
+        allow read: if isClassMember(classId) || isClassTutor(classId);
+        allow create: if isSignedIn() &&
+          request.resource.data.classId == classId &&
+          request.resource.data.actorId == request.auth.uid &&
+          request.resource.data.title is string &&
+          request.resource.data.body is string &&
+          request.resource.data.createdAt is timestamp &&
+          (
+            (
+              request.resource.data.type in ['notePublished', 'quizPublished'] &&
+              isClassTutor(classId)
+            ) ||
+            (
+              request.resource.data.type == 'memberJoined' &&
+              isClassMember(classId)
+            )
+          );
+        allow update: if false;
+        allow delete: if isClassTutor(classId);
+      }
+
       match /notes/{noteId} {
         allow read: if isClassTutor(classId) ||
           (isClassMember(classId) && resource.data.status == 'published');

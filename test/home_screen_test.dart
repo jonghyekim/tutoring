@@ -8,6 +8,7 @@ import 'package:tutoring/features/home/presentation/controllers/home_summary.dar
 import 'package:tutoring/features/home/presentation/home_screen.dart';
 import 'package:tutoring/features/home/presentation/widgets/home_search_sheet.dart';
 import 'package:tutoring/features/home/presentation/controllers/home_search.dart';
+import 'package:tutoring/features/notifications/domain/entities/app_notification.dart';
 
 import 'helpers/fake_repositories.dart';
 import 'helpers/screen_sizes.dart';
@@ -53,15 +54,19 @@ final _clock = homeClockProvider.overrideWithValue(
   () => testDate.add(const Duration(hours: 1)),
 );
 
-Widget _app({List<StudyClass>? classes, UserRole role = UserRole.tutee}) =>
-    buildSignedInApp(
-      router: _router(),
-      user: role == UserRole.tutor ? tutorUser : tuteeUser,
-      role: role,
-      classes: classes ?? _threeClasses(),
-      reviews: FakeReviewRepository(sampleReviews()),
-      extraOverrides: [_clock],
-    );
+Widget _app({
+  List<StudyClass>? classes,
+  UserRole role = UserRole.tutee,
+  FakeNotificationRepository? notifications,
+}) => buildSignedInApp(
+  router: _router(),
+  user: role == UserRole.tutor ? tutorUser : tuteeUser,
+  role: role,
+  classes: classes ?? _threeClasses(),
+  reviews: FakeReviewRepository(sampleReviews()),
+  notificationRepository: notifications,
+  extraOverrides: [_clock],
+);
 
 Future<void> _settle(WidgetTester tester) async {
   await tester.runAsync(
@@ -180,5 +185,60 @@ void main() {
     await tester.tap(find.text('남은 복습'));
     await _settle(tester);
     expect(find.text('review class-1'), findsOneWidget);
+  });
+
+  testWidgets('the bell shows unread notifications and opens them', (
+    tester,
+  ) async {
+    final log = <String>[];
+    final notifications = FakeNotificationRepository(
+      log: log,
+      items: [
+        sampleNotification(id: 'n1', type: NotificationType.notePublished),
+        sampleNotification(
+          id: 'n2',
+          type: NotificationType.quizPublished,
+          targetId: 'quiz-1',
+          title: '새 퀴즈가 게시됐어요',
+          body: '딕셔너리 퀴즈',
+        ),
+        // Joins are for the tutor, so this one stays hidden for a student.
+        sampleNotification(
+          id: 'n3',
+          type: NotificationType.memberJoined,
+          actorId: 'tutee-2',
+        ),
+      ],
+    );
+    await tester.pumpAtSize(
+      _app(notifications: notifications),
+      TestScreenSizes.tablet,
+    );
+    expect(find.text('2'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('알림'));
+    await tester.pumpAndSettle();
+    expect(find.text('새 노트가 게시됐어요'), findsOneWidget);
+    expect(find.text('새 퀴즈가 게시됐어요'), findsOneWidget);
+    expect(find.text('새 학생이 참여했어요'), findsNothing);
+    expect(log, contains('notifications.seen'));
+
+    await tester.tap(find.text('새 노트가 게시됐어요'));
+    await _settle(tester);
+    expect(find.text('reader note-3'), findsOneWidget);
+  });
+
+  testWidgets('a bell with nothing unread shows no badge', (tester) async {
+    final notifications = FakeNotificationRepository(
+      seenAt: testDate.add(const Duration(days: 1)),
+      items: [
+        sampleNotification(id: 'n1', type: NotificationType.notePublished),
+      ],
+    );
+    await tester.pumpAtSize(
+      _app(notifications: notifications),
+      TestScreenSizes.desktop,
+    );
+    expect(find.text('1'), findsNothing);
   });
 }

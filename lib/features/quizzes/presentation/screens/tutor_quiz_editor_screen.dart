@@ -14,6 +14,7 @@ import 'package:tutoring/features/quizzes/domain/entities/quiz_question.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_status.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_editor_controller.dart';
 import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
+import 'package:tutoring/features/notifications/presentation/controllers/notification_writer.dart';
 
 typedef _RelatedContentKey = ({String classId, String noteId, String? blockId});
 
@@ -119,7 +120,7 @@ class _TutorQuizEditorScreenState extends ConsumerState<TutorQuizEditorScreen> {
               : () =>
                   published
                       ? _unpublish(context, controller)
-                      : _publish(context, controller),
+                      : _publish(context, controller, editor),
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.coral,
         foregroundColor: Colors.white,
@@ -330,9 +331,21 @@ class _TutorQuizEditorScreenState extends ConsumerState<TutorQuizEditorScreen> {
   Future<void> _publish(
     BuildContext context,
     QuizEditorController controller,
+    QuizEditorState editor,
   ) async {
+    final wasDraft = editor.status != QuizStatus.published;
     final quizId = await controller.save(status: QuizStatus.published);
-    if (!context.mounted || quizId == null) return;
+    if (quizId == null) return;
+    if (wasDraft) {
+      await ref
+          .read(notificationWriterProvider)
+          .quizPublished(
+            classId: widget.classId,
+            quizId: quizId,
+            quizTitle: editor.title.trim(),
+          );
+    }
+    if (!context.mounted) return;
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('퀴즈를 게시했어요.')));

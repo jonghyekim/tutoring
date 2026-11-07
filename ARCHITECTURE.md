@@ -39,6 +39,9 @@ tablet and desktop:
     `showAppSheet`, `AdaptiveAuthFrame`), see "Responsive layout" below
 15. Firestore security rules with emulator tests for the user-owned
     collections and class members
+17. In-app notifications: tutor publishes and student joins are written to
+    `classes/{classId}/notifications`; the home bell shows the unread count
+    and opens the list (see "Notifications" below)
 16. 마이 (`/my`): profile card, learning summary, settings (rename with the
     class member-name snapshot, tutor ↔ tutee role change, password reset
     mail for email accounts), draft privacy / terms / my-data pages, logout
@@ -50,8 +53,9 @@ class, member, and user membership documents atomically.
 
 Still extension points: tutor member management and student detail, class
 settings and leaving a single class from its own screen, a richer quiz result
-screen, notifications, study discovery, the peer-activity feed, and any AI
-assistant (which must go through a server, never an API key in the app).
+screen, push notifications (FCM needs Cloud Functions), study discovery, the
+peer-activity feed, and any AI assistant (which must go through a server,
+never an API key in the app).
 
 ## Dependency direction
 
@@ -187,6 +191,28 @@ updates the review items. Rules allow a learner to read and write their own
 reviews, require the composite id, `wrongCount >= 1` on create and a
 non-decreasing `wrongCount` on update, and deny tutors any read.
 
+## Notifications
+
+Notifications are in-app only and need no server. The client that causes an
+event writes one document to the class feed:
+
+```text
+classes/{classId}/notifications/{id}   type, title, body, actorId, actorName,
+                                        targetId, createdAt
+```
+
+`NotificationWriter` (features/notifications/presentation/controllers) is
+called after a tutor publishes a note or quiz (list controllers and both
+editors, only on a draft → published transition) and after a student joins a
+class. Writes are best effort: a failed notification never fails the action.
+Readers merge the feeds of their classes (`myNotificationsProvider`) and drop
+items they caused themselves; publishes go to students, joins to the tutor
+(`visibleNotifications`). "Seen" is one timestamp on the profile,
+`users/{uid}.notificationsSeenAt`, written when the bell sheet opens; the badge
+counts items newer than it. Rules let members read, tutors create publish
+items, members create a `memberJoined` item about themselves, and nobody
+update. Push delivery (FCM + Cloud Functions) is a later slice.
+
 ## Account deletion
 
 `DeleteAccountUseCase` (features/profile/domain) is the one operation that
@@ -255,7 +281,8 @@ Recommended order:
    `ClassRepository.leaveClass`), tutor class settings and class deletion
 3. Quiz result screen rebuilt from the stored `QuizAttempt`
    (`/classes/:classId/quizzes/:quizId/attempts/:attemptId`)
-4. Home leftovers: study discovery, notifications, peer activity feed
+4. Home leftovers: study discovery, peer activity feed; push notifications
+   (FCM + Cloud Functions, Blaze plan) on top of the in-app feed
 5. Notes list reading badges and per-note progress, tutor notes search and
    status filters
 6. AI assistant in the reader, server-side only

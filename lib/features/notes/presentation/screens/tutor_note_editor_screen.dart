@@ -18,6 +18,7 @@ import 'package:tutoring/core/theme/app_tokens.dart';
 import 'package:tutoring/core/widgets/app_adaptive_sheet.dart';
 import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
 import 'package:tutoring/core/widgets/dashed_border.dart';
+import 'package:tutoring/features/notifications/presentation/controllers/notification_writer.dart';
 
 class TutorNoteEditorScreen extends ConsumerStatefulWidget {
   const TutorNoteEditorScreen({super.key, required this.classId, this.noteId});
@@ -289,8 +290,19 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
           ),
     );
     if (confirmed != true) return;
+    final wasDraft = editor.status != NoteStatus.published;
     final noteId = await controller.save(status: NoteStatus.published);
-    if (!context.mounted || noteId == null) return;
+    if (noteId == null) return;
+    if (wasDraft) {
+      await ref
+          .read(notificationWriterProvider)
+          .notePublished(
+            classId: widget.classId,
+            noteId: noteId,
+            noteTitle: editor.title.trim(),
+          );
+    }
+    if (!context.mounted) return;
     if (widget.noteId == null) {
       context.go(AppRoutes.editTutorNote(widget.classId, noteId));
     }

@@ -158,6 +158,13 @@ available, but normal note creation now happens in the Tutor Note Editor.
 - 에디터 저장·게시는 하단 고정 바, 노트 리더 ←/→ 키로 이전·다음 노트
 - 390×844 / 600×1024 / 1024×1366 / 1440×900 위젯 테스트로 overflow 검증
 
+### 알림 (인앱)
+- 튜터가 노트/퀴즈를 게시하면 학생에게, 학생이 참여 코드로 들어오면 튜터에게 알림
+- `classes/{classId}/notifications`에 저장, 홈 벨에 안 읽은 개수 배지
+- 벨을 누르면 목록 시트, 항목을 누르면 노트 리더 / 퀴즈 목록 / 클래스 홈으로 이동
+- 목록을 열면 `users/{uid}.notificationsSeenAt`에 본 시각을 저장해 읽음 처리
+- 푸시(FCM)는 아직 없음: 앱이 켜져 있을 때 실시간으로만 보임
+
 ### 마이
 - 프로필 카드: 이름, 이메일, 역할 배지, 가입일
 - 학습 요약: 학생은 참여 클래스 · 푼 퀴즈 · 남은 복습, 튜터는 운영 클래스 · 작성 노트 · 학생 수
@@ -168,6 +175,7 @@ available, but normal note creation now happens in the Tutor Note Editor.
 - 홈 하단 탭 "마이"와 PC 아바타 메뉴에서 진입
 
 ### Firestore
+- Notification: classes/{classId}/notifications — 멤버 읽기, 게시 알림은 튜터만, 참여 알림은 본인만 생성
 - 계정 삭제: 본인 프로필·quizAttempts 삭제 허용, 멤버가 나갈 때 memberCount −1 허용
 - Review:
   - users/{uid}/reviews/{classId_quizId_questionId}

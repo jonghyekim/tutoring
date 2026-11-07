@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tutoring/features/classes/data/class_data_providers.dart';
 import 'package:tutoring/features/classes/domain/entities/class_member.dart';
 import 'package:tutoring/features/classes/domain/entities/study_class.dart';
+import 'package:tutoring/features/notifications/presentation/controllers/notification_writer.dart';
 
 export 'package:tutoring/features/classes/data/class_data_providers.dart'
     show classRepositoryProvider;
@@ -28,7 +29,9 @@ final classMembersProvider = StreamProvider.family<List<ClassMember>, String>((
 });
 
 final classActionControllerProvider =
-    AsyncNotifierProvider<ClassActionController, void>(ClassActionController.new);
+    AsyncNotifierProvider<ClassActionController, void>(
+      ClassActionController.new,
+    );
 
 class ClassActionController extends AsyncNotifier<void> {
   @override
@@ -43,12 +46,14 @@ class ClassActionController extends AsyncNotifier<void> {
     state = const AsyncLoading();
     StudyClass? created;
     state = await AsyncValue.guard(() async {
-      created = await ref.read(classRepositoryProvider).createClass(
-        userId: userId,
-        tutorName: tutorName,
-        title: title,
-        description: description,
-      );
+      created = await ref
+          .read(classRepositoryProvider)
+          .createClass(
+            userId: userId,
+            tutorName: tutorName,
+            title: title,
+            description: description,
+          );
     });
     return created;
   }
@@ -61,12 +66,20 @@ class ClassActionController extends AsyncNotifier<void> {
     state = const AsyncLoading();
     StudyClass? joined;
     state = await AsyncValue.guard(() async {
-      joined = await ref.read(classRepositoryProvider).joinClass(
-        userId: userId,
-        userName: userName,
-        inviteCode: inviteCode,
-      );
+      joined = await ref
+          .read(classRepositoryProvider)
+          .joinClass(
+            userId: userId,
+            userName: userName,
+            inviteCode: inviteCode,
+          );
     });
+    final joinedClass = joined;
+    if (joinedClass != null) {
+      await ref
+          .read(notificationWriterProvider)
+          .memberJoined(classId: joinedClass.id, memberName: userName);
+    }
     return joined;
   }
 }
