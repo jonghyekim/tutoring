@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:tutoring/core/firebase/firebase_paths.dart';
+import 'package:tutoring/core/firebase/firestore_batch.dart';
 import 'package:tutoring/features/quizzes/data/dtos/quiz_attempt_dto.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_attempt.dart';
 
@@ -14,25 +15,29 @@ class QuizAttemptRemoteDataSource {
           .doc(userId)
           .collection(FirebasePaths.quizAttempts);
 
-  Stream<List<QuizAttemptDto>> watchAttempts(String userId) =>
-      _attempts(userId).orderBy('completedAt', descending: true).snapshots().map(
+  Stream<List<QuizAttemptDto>> watchAttempts(String userId) => _attempts(userId)
+      .orderBy('completedAt', descending: true)
+      .snapshots()
+      .map(
         (snapshot) => snapshot.docs
             .map(QuizAttemptDto.fromFirestore)
             .toList(growable: false),
       );
 
-  Stream<List<QuizAttemptDto>> watchClassAttempts(String classId) =>
-      _firestore
-          .collectionGroup(FirebasePaths.quizAttempts)
-          .where('classId', isEqualTo: classId)
-          .snapshots()
-          .map((snapshot) {
-            final items = snapshot.docs
-                .map(QuizAttemptDto.fromFirestore)
-                .toList(growable: true)
-              ..sort((a, b) => b.completedAt.compareTo(a.completedAt));
-            return List.unmodifiable(items);
-          });
+  Stream<List<QuizAttemptDto>> watchClassAttempts(String classId) => _firestore
+      .collectionGroup(FirebasePaths.quizAttempts)
+      .where('classId', isEqualTo: classId)
+      .snapshots()
+      .map((snapshot) {
+        final items = snapshot.docs
+            .map(QuizAttemptDto.fromFirestore)
+            .toList(growable: true)
+          ..sort((a, b) => b.completedAt.compareTo(a.completedAt));
+        return List.unmodifiable(items);
+      });
+
+  Future<void> deleteAllForUser(String userId) =>
+      deleteAllDocuments(_firestore, _attempts(userId));
 
   Future<String> createAttempt(QuizAttempt attempt) async {
     final reference = _attempts(attempt.userId).doc();

@@ -254,6 +254,9 @@ class _FakeQuizRepository implements QuizRepository {
 }
 
 class _FakeAttemptRepository implements QuizAttemptRepository {
+  @override
+  Future<void> deleteAllForUser(String userId) async {}
+
   final List<QuizAttempt> attempts = [];
 
   @override

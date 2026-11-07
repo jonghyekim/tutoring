@@ -75,4 +75,8 @@ class FirestoreReviewRepository implements ReviewRepository {
     required String userId,
     required String reviewId,
   }) => _remoteDataSource.deleteReview(userId: userId, reviewId: reviewId);
+
+  @override
+  Future<void> deleteAllForUser(String userId) =>
+      _remoteDataSource.deleteAllForUser(userId);
 }

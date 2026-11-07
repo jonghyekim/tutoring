@@ -231,10 +231,12 @@ describe('users/{uid}/quizAttempts', () => {
     await assertFails(setDoc(ref(as(TUTEE)), attempt({ userId: OTHER_TUTEE })));
   });
 
-  test('attempts are immutable once written', async () => {
+  test('attempts cannot be edited; only the owner may delete them (account deletion)', async () => {
     await seed((db) => setDoc(ref(db), attempt()));
     await assertFails(setDoc(ref(as(TUTEE)), attempt({ correctCount: 2 })));
-    await assertFails(deleteDoc(ref(as(TUTEE))));
+    await assertFails(deleteDoc(ref(as(TUTOR))));
+    await assertFails(deleteDoc(ref(as(STRANGER))));
+    await assertSucceeds(deleteDoc(ref(as(TUTEE))));
   });
 
   test('the owner and the class tutor can read, others cannot', async () => {
@@ -297,5 +299,38 @@ describe('users/{uid}/reviews', () => {
     await assertFails(getDoc(ref(as(TUTOR))));
     await assertFails(getDoc(ref(as(STRANGER))));
     await assertSucceeds(deleteDoc(ref(as(TUTEE))));
+  });
+});
+
+describe('users/{uid} profile', () => {
+  const ref = (db, uid = TUTEE) => doc(db, 'users', uid);
+  const profile = { email: 'tutee@example.com', name: '이튜티', role: 'tutee', createdAt: Timestamp.now() };
+
+  test('only the owner deletes their profile', async () => {
+    await seed((db) => setDoc(ref(db), profile));
+    await assertFails(deleteDoc(ref(as(STRANGER))));
+    await assertFails(deleteDoc(ref(as(TUTOR))));
+    await assertSucceeds(deleteDoc(ref(as(TUTEE))));
+  });
+});
+
+describe('classes/{classId} memberCount', () => {
+  const ref = (db) => doc(db, 'classes', CLASS_ID);
+  const withCount = (memberCount) => ({ memberCount, updatedAt: Timestamp.now() });
+  const update = (db, memberCount) =>
+    setDoc(ref(db), withCount(memberCount), { merge: true });
+
+  test('a joining user raises the count by one', async () => {
+    await assertSucceeds(update(as(OTHER_TUTEE), 3));
+  });
+
+  test('a current member lowers the count by one while leaving', async () => {
+    await assertSucceeds(update(as(TUTEE), 1));
+  });
+
+  test('others cannot lower it, and no one may jump by more than one', async () => {
+    await assertFails(update(as(STRANGER), 1));
+    await assertFails(update(as(TUTEE), 0));
+    await assertFails(update(as(OTHER_TUTEE), 4));
   });
 });

@@ -20,4 +20,17 @@ abstract interface class ClassRepository {
     required String userName,
     required String inviteCode,
   });
+
+  /// One-shot list of the classes the user belongs to.
+  Future<List<StudyClass>> getMyClasses(String userId);
+
+  /// Whether the user is the tutor of at least one class.
+  Future<bool> ownsAnyClass(String userId);
+
+  /// Removes the user from a class: member document, membership document and
+  /// the class member count change together.
+  Future<void> leaveClass({required String userId, required String classId});
+
+  /// Rewrites the name snapshot kept in every class the user belongs to.
+  Future<void> updateMemberName({required String userId, required String name});
 }

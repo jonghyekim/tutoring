@@ -32,4 +32,7 @@ abstract interface class ReviewRepository {
   Future<void> markReviewed({required String userId, required String reviewId});
 
   Future<void> deleteReview({required String userId, required String reviewId});
+
+  /// Removes every review item of the user (account deletion).
+  Future<void> deleteAllForUser(String userId);
 }

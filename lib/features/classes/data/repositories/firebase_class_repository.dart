@@ -12,23 +12,18 @@ class FirebaseClassRepository implements ClassRepository {
   Stream<List<StudyClass>> watchMyClasses(String userId) => _remoteDataSource
       .watchMyClasses(userId)
       .map(
-        (items) => items
-            .map((item) => item.toDomain())
-            .toList(growable: false),
+        (items) => items.map((item) => item.toDomain()).toList(growable: false),
       );
 
   @override
-  Stream<StudyClass?> watchClass(String classId) => _remoteDataSource
-      .watchClass(classId)
-      .map((item) => item?.toDomain());
+  Stream<StudyClass?> watchClass(String classId) =>
+      _remoteDataSource.watchClass(classId).map((item) => item?.toDomain());
 
   @override
   Stream<List<ClassMember>> watchMembers(String classId) => _remoteDataSource
       .watchMembers(classId)
       .map(
-        (items) => items
-            .map((item) => item.toDomain())
-            .toList(growable: false),
+        (items) => items.map((item) => item.toDomain()).toList(growable: false),
       );
 
   @override
@@ -37,21 +32,43 @@ class FirebaseClassRepository implements ClassRepository {
     required String tutorName,
     required String title,
     required String description,
-  }) async => (await _remoteDataSource.createClass(
-    userId: userId,
-    tutorName: tutorName,
-    title: title,
-    description: description,
-  )).toDomain();
+  }) async =>
+      (await _remoteDataSource.createClass(
+        userId: userId,
+        tutorName: tutorName,
+        title: title,
+        description: description,
+      )).toDomain();
 
   @override
   Future<StudyClass> joinClass({
     required String userId,
     required String userName,
     required String inviteCode,
-  }) async => (await _remoteDataSource.joinClass(
-    userId: userId,
-    userName: userName,
-    inviteCode: inviteCode,
-  )).toDomain();
+  }) async =>
+      (await _remoteDataSource.joinClass(
+        userId: userId,
+        userName: userName,
+        inviteCode: inviteCode,
+      )).toDomain();
+
+  @override
+  Future<List<StudyClass>> getMyClasses(String userId) async =>
+      (await _remoteDataSource.getMyClasses(
+        userId,
+      )).map((item) => item.toDomain()).toList(growable: false);
+
+  @override
+  Future<bool> ownsAnyClass(String userId) =>
+      _remoteDataSource.ownsAnyClass(userId);
+
+  @override
+  Future<void> leaveClass({required String userId, required String classId}) =>
+      _remoteDataSource.leaveClass(userId: userId, classId: classId);
+
+  @override
+  Future<void> updateMemberName({
+    required String userId,
+    required String name,
+  }) => _remoteDataSource.updateMemberName(userId: userId, name: name);
 }

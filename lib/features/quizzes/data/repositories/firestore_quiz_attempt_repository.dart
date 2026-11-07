@@ -8,22 +8,26 @@ class FirestoreQuizAttemptRepository implements QuizAttemptRepository {
   final QuizAttemptRemoteDataSource _remoteDataSource;
 
   @override
-  Stream<List<QuizAttempt>> watchAttempts(String userId) =>
-      _remoteDataSource.watchAttempts(userId).map(
-            (items) => items
-                .map((item) => item.toDomain())
-                .toList(growable: false),
-          );
+  Stream<List<QuizAttempt>> watchAttempts(String userId) => _remoteDataSource
+      .watchAttempts(userId)
+      .map(
+        (items) => items.map((item) => item.toDomain()).toList(growable: false),
+      );
 
   @override
   Stream<List<QuizAttempt>> watchClassAttempts(String classId) =>
-      _remoteDataSource.watchClassAttempts(classId).map(
-            (items) => items
-                .map((item) => item.toDomain())
-                .toList(growable: false),
+      _remoteDataSource
+          .watchClassAttempts(classId)
+          .map(
+            (items) =>
+                items.map((item) => item.toDomain()).toList(growable: false),
           );
 
   @override
   Future<String> createAttempt(QuizAttempt attempt) =>
       _remoteDataSource.createAttempt(attempt);
+
+  @override
+  Future<void> deleteAllForUser(String userId) =>
+      _remoteDataSource.deleteAllForUser(userId);
 }

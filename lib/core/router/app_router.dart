@@ -8,6 +8,8 @@ import 'package:tutoring/features/auth/presentation/screens/register_screen.dart
 import 'package:tutoring/features/auth/presentation/screens/role_selection_screen.dart';
 import 'package:tutoring/features/classes/presentation/screens/class_home_screen.dart';
 import 'package:tutoring/features/home/presentation/home_screen.dart';
+import 'package:tutoring/features/profile/presentation/screens/my_screen.dart';
+import 'package:tutoring/features/profile/presentation/screens/policy_screen.dart';
 import 'package:tutoring/features/notes/presentation/screens/note_reader_screen.dart';
 import 'package:tutoring/features/notes/presentation/screens/notes_list_screen.dart';
 import 'package:tutoring/features/notes/presentation/screens/tutor_note_editor_screen.dart';
@@ -26,9 +28,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final authState = ref.read(authStateProvider);
       final user = authState.asData?.value;
-      final protected = state.matchedLocation == AppRoutes.home ||
+      final protected =
+          state.matchedLocation == AppRoutes.home ||
           state.matchedLocation == AppRoutes.roleSelection ||
-          state.matchedLocation.startsWith('/classes/');
+          state.matchedLocation.startsWith('/classes/') ||
+          state.matchedLocation.startsWith('/my');
       if (protected && user == null && !authState.isLoading) {
         return AppRoutes.login;
       }
@@ -39,10 +43,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.onboarding,
         builder: (_, _) => const OnboardingScreen(),
       ),
-      GoRoute(
-        path: AppRoutes.login,
-        builder: (_, _) => const LoginScreen(),
-      ),
+      GoRoute(path: AppRoutes.login, builder: (_, _) => const LoginScreen()),
       GoRoute(
         path: AppRoutes.register,
         builder: (_, _) => const StudyTogetherRegisterScreen(),
@@ -51,103 +52,114 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.roleSelection,
         builder: (_, _) => const RoleSelectionScreen(),
       ),
+      GoRoute(path: AppRoutes.home, builder: (_, _) => const HomeScreen()),
+      GoRoute(path: AppRoutes.my, builder: (_, _) => const MyScreen()),
       GoRoute(
-        path: AppRoutes.home,
-        builder: (_, _) => const HomeScreen(),
+        path: AppRoutes.policyPath,
+        builder:
+            (_, state) => PolicyScreen(kindSlug: state.pathParameters['kind']!),
       ),
       GoRoute(
         path: AppRoutes.classPath,
-        builder: (_, state) => ClassHomeScreen(
-          classId: state.pathParameters['classId']!,
-        ),
+        builder:
+            (_, state) =>
+                ClassHomeScreen(classId: state.pathParameters['classId']!),
       ),
       GoRoute(
         path: AppRoutes.classNotesPath,
-        builder: (_, state) => NotesListScreen(
-          classId: state.pathParameters['classId']!,
-        ),
+        builder:
+            (_, state) =>
+                NotesListScreen(classId: state.pathParameters['classId']!),
       ),
       GoRoute(
         path: AppRoutes.noteReaderPath,
-        builder: (_, state) => NoteReaderScreen(
-          classId: state.pathParameters['classId']!,
-          noteId: state.pathParameters['noteId']!,
-          targetBlockId: state.uri.queryParameters['targetBlockId'],
-        ),
+        builder:
+            (_, state) => NoteReaderScreen(
+              classId: state.pathParameters['classId']!,
+              noteId: state.pathParameters['noteId']!,
+              targetBlockId: state.uri.queryParameters['targetBlockId'],
+            ),
       ),
       GoRoute(
         path: AppRoutes.tutorNotesPath,
-        builder: (_, state) => TutorNotesScreen(
-          classId: state.pathParameters['classId']!,
-        ),
+        builder:
+            (_, state) =>
+                TutorNotesScreen(classId: state.pathParameters['classId']!),
       ),
       GoRoute(
         path: AppRoutes.newTutorNotePath,
-        builder: (_, state) => TutorNoteEditorScreen(
-          classId: state.pathParameters['classId']!,
-        ),
+        builder:
+            (_, state) => TutorNoteEditorScreen(
+              classId: state.pathParameters['classId']!,
+            ),
       ),
       GoRoute(
         path: AppRoutes.editTutorNotePath,
-        builder: (_, state) => TutorNoteEditorScreen(
-          classId: state.pathParameters['classId']!,
-          noteId: state.pathParameters['noteId']!,
-        ),
+        builder:
+            (_, state) => TutorNoteEditorScreen(
+              classId: state.pathParameters['classId']!,
+              noteId: state.pathParameters['noteId']!,
+            ),
       ),
       GoRoute(
         path: AppRoutes.tutorQuizzesPath,
-        builder: (_, state) => TutorQuizListScreen(
-          classId: state.pathParameters['classId']!,
-        ),
+        builder:
+            (_, state) =>
+                TutorQuizListScreen(classId: state.pathParameters['classId']!),
       ),
       GoRoute(
         path: AppRoutes.newTutorQuizPath,
-        builder: (_, state) => TutorQuizEditorScreen(
-          classId: state.pathParameters['classId']!,
-        ),
+        builder:
+            (_, state) => TutorQuizEditorScreen(
+              classId: state.pathParameters['classId']!,
+            ),
       ),
       GoRoute(
         path: AppRoutes.editTutorQuizPath,
-        builder: (_, state) => TutorQuizEditorScreen(
-          classId: state.pathParameters['classId']!,
-          quizId: state.pathParameters['quizId']!,
-        ),
+        builder:
+            (_, state) => TutorQuizEditorScreen(
+              classId: state.pathParameters['classId']!,
+              quizId: state.pathParameters['quizId']!,
+            ),
       ),
       GoRoute(
         path: AppRoutes.tuteeQuizzesPath,
-        builder: (_, state) => TuteeQuizListScreen(
-          classId: state.pathParameters['classId']!,
-        ),
+        builder:
+            (_, state) =>
+                TuteeQuizListScreen(classId: state.pathParameters['classId']!),
       ),
       GoRoute(
         path: AppRoutes.solveQuizPath,
-        builder: (_, state) => QuizSolveScreen(
-          classId: state.pathParameters['classId']!,
-          quizId: state.pathParameters['quizId']!,
-        ),
+        builder:
+            (_, state) => QuizSolveScreen(
+              classId: state.pathParameters['classId']!,
+              quizId: state.pathParameters['quizId']!,
+            ),
       ),
       GoRoute(
         path: AppRoutes.classReviewPath,
-        builder: (_, state) => ClassReviewScreen(
-          classId: state.pathParameters['classId']!,
-        ),
+        builder:
+            (_, state) =>
+                ClassReviewScreen(classId: state.pathParameters['classId']!),
       ),
       // `session` must be registered before `:reviewId` so it is not read as an id.
       GoRoute(
         path: AppRoutes.reviewSessionPath,
-        builder: (_, state) => ReviewSessionScreen(
-          classId: state.pathParameters['classId']!,
-          reviewIds: AppRoutes.parseReviewSessionIds(
-            state.uri.queryParameters['ids'],
-          ),
-        ),
+        builder:
+            (_, state) => ReviewSessionScreen(
+              classId: state.pathParameters['classId']!,
+              reviewIds: AppRoutes.parseReviewSessionIds(
+                state.uri.queryParameters['ids'],
+              ),
+            ),
       ),
       GoRoute(
         path: AppRoutes.reviewDetailPath,
-        builder: (_, state) => ReviewDetailScreen(
-          classId: state.pathParameters['classId']!,
-          reviewId: state.pathParameters['reviewId']!,
-        ),
+        builder:
+            (_, state) => ReviewDetailScreen(
+              classId: state.pathParameters['classId']!,
+              reviewId: state.pathParameters['reviewId']!,
+            ),
       ),
     ],
   );

@@ -130,6 +130,11 @@ StudyNote _note({required String id, required NoteStatus status}) {
 }
 
 class _FakeAnnotationRepository implements AnnotationRepository {
+  @override
+  Future<void> deleteAllForUser(String userId) async {
+    items.removeWhere((item) => item.userId == userId);
+  }
+
   final List<StudyAnnotation> items = [];
   var _nextId = 0;
 

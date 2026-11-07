@@ -14,9 +14,7 @@ class FirestoreAnnotationRepository implements AnnotationRepository {
   }) => _remoteDataSource
       .watchAnnotations(userId: userId, noteId: noteId)
       .map(
-        (items) => items
-            .map((item) => item.toDomain())
-            .toList(growable: false),
+        (items) => items.map((item) => item.toDomain()).toList(growable: false),
       );
 
   @override
@@ -30,17 +28,18 @@ class FirestoreAnnotationRepository implements AnnotationRepository {
     String? selectedText,
     int? startOffset,
     int? endOffset,
-  }) async => (await _remoteDataSource.createAnnotation(
-    userId: userId,
-    classId: classId,
-    noteId: noteId,
-    blockId: blockId,
-    type: type,
-    content: content,
-    selectedText: selectedText,
-    startOffset: startOffset,
-    endOffset: endOffset,
-  )).toDomain();
+  }) async =>
+      (await _remoteDataSource.createAnnotation(
+        userId: userId,
+        classId: classId,
+        noteId: noteId,
+        blockId: blockId,
+        type: type,
+        content: content,
+        selectedText: selectedText,
+        startOffset: startOffset,
+        endOffset: endOffset,
+      )).toDomain();
 
   @override
   Future<void> updateAnnotation(StudyAnnotation annotation) =>
@@ -58,4 +57,8 @@ class FirestoreAnnotationRepository implements AnnotationRepository {
     userId: userId,
     annotationId: annotationId,
   );
+
+  @override
+  Future<void> deleteAllForUser(String userId) =>
+      _remoteDataSource.deleteAllForUser(userId);
 }

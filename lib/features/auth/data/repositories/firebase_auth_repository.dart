@@ -88,9 +88,58 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> updateName({required String uid, required String name}) async {
+    try {
+      await _profileDataSource.updateName(uid, name.trim());
+    } on FirebaseException catch (error) {
+      throw _mapFirestoreException(error);
+    }
+  }
+
+  @override
+  Future<void> reauthenticateWithPassword(String password) =>
+      _guard(() => _authDataSource.reauthenticateWithPassword(password));
+
+  @override
+  Future<void> reauthenticateWithGoogle() =>
+      _guard(_authDataSource.reauthenticateWithGoogle);
+
+  @override
+  Future<void> deleteProfile(String uid) async {
+    try {
+      await _profileDataSource.deleteProfile(uid);
+    } on FirebaseException catch (error) {
+      throw _mapFirestoreException(error);
+    }
+  }
+
+  @override
+  Future<void> deleteAccount() => _guard(_authDataSource.deleteAccount);
+
+  @override
   Future<void> signOut() => _authDataSource.signOut();
 
-  AuthUser _toDomain(User user) => AuthUser(uid: user.uid, email: user.email);
+  Future<void> _guard(Future<void> Function() action) async {
+    try {
+      await action();
+    } on FirebaseAuthException catch (error) {
+      throw AuthException(_authMessage(error.code));
+    } on FirebaseException catch (error) {
+      throw AuthException(_authMessage(error.code));
+    } on AppException {
+      rethrow;
+    } catch (error) {
+      throw AuthException('인증 처리 중 예상하지 못한 오류가 발생했어요 (${error.runtimeType}).');
+    }
+  }
+
+  AuthUser _toDomain(User user) => AuthUser(
+    uid: user.uid,
+    email: user.email,
+    providerIds: user.providerData
+        .map((info) => info.providerId)
+        .toList(growable: false),
+  );
 
   AppException _mapFirestoreException(FirebaseException error) {
     final message = error.message?.toLowerCase() ?? '';
@@ -114,17 +163,20 @@ class FirebaseAuthRepository implements AuthRepository {
     'operation-not-allowed' =>
       '현재 Firebase에서 이 로그인 방식이 활성화되지 않았어요. 이메일 로그인을 이용해 주세요.',
     'user-disabled' => '사용이 중지된 계정입니다.',
-    'unauthorized-domain' || 'app-not-authorized' =>
-      '현재 웹 주소가 Firebase 로그인 허용 도메인에 등록되지 않았어요.',
+    'unauthorized-domain' ||
+    'app-not-authorized' => '현재 웹 주소가 Firebase 로그인 허용 도메인에 등록되지 않았어요.',
     'network-request-failed' => '네트워크 연결을 확인해 주세요.',
     'too-many-requests' => '요청이 많습니다. 잠시 후 다시 시도해 주세요.',
     'popup-blocked' => '브라우저가 로그인 팝업을 차단했어요.',
-    'popup-closed-by-user' || 'cancelled-popup-request' =>
-      '로그인 팝업이 닫혔어요. 다시 시도해 주세요.',
+    'popup-closed-by-user' ||
+    'cancelled-popup-request' => '로그인 팝업이 닫혔어요. 다시 시도해 주세요.',
     'account-exists-with-different-credential' =>
       '같은 이메일이 다른 로그인 방식으로 이미 가입되어 있어요.',
-    'web-storage-unsupported' =>
-      '브라우저 저장소를 사용할 수 없어요. 시크릿 모드를 끄고 다시 시도해 주세요.',
+    'web-storage-unsupported' => '브라우저 저장소를 사용할 수 없어요. 시크릿 모드를 끄고 다시 시도해 주세요.',
+    'requires-recent-login' => '보안을 위해 다시 로그인한 뒤 시도해 주세요.',
+    'user-mismatch' => '지금 로그인한 계정과 다른 계정으로 확인했어요.',
+    'no-current-user' => '로그인 정보가 없어요. 다시 로그인해 주세요.',
+    'no-email' => '이 계정에는 이메일이 없어 비밀번호로 확인할 수 없어요.',
     _ => '로그인 오류($code)가 발생했어요.',
   };
 }

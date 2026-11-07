@@ -26,4 +26,7 @@ abstract interface class AnnotationRepository {
     required String userId,
     required String annotationId,
   });
+
+  /// Removes every annotation of the user (account deletion).
+  Future<void> deleteAllForUser(String userId);
 }

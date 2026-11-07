@@ -21,6 +21,13 @@ final class BackendSetupException extends AppException {
     : super('Cloud Firestore 설정이 필요합니다. Firebase Console에서 데이터베이스를 만들어 주세요.');
 }
 
+/// A tutor who still owns classes cannot delete the account; the classes
+/// (and their notes and quizzes) have to be handed over or removed first.
+final class AccountDeletionBlockedException extends AppException {
+  const AccountDeletionBlockedException()
+    : super('아직 운영 중인 클래스가 있어요. 클래스를 먼저 정리한 뒤 탈퇴할 수 있어요.');
+}
+
 final class UnknownException extends AppException {
   const UnknownException() : super('잠시 후 다시 시도해 주세요.');
 }

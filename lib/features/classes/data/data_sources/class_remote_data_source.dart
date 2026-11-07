@@ -43,11 +43,13 @@ class ClassRemoteDataSource {
       );
 
   Stream<StudyClassDto?> watchClass(String classId) {
-    return _classes.doc(classId).snapshots().map(
-      (snapshot) => snapshot.exists
-          ? StudyClassDto.fromFirestore(snapshot)
-          : null,
-    );
+    return _classes
+        .doc(classId)
+        .snapshots()
+        .map(
+          (snapshot) =>
+              snapshot.exists ? StudyClassDto.fromFirestore(snapshot) : null,
+        );
   }
 
   Future<StudyClassDto> createClass({
@@ -91,15 +93,17 @@ class ClassRemoteDataSource {
     required String inviteCode,
   }) async {
     final normalized = inviteCode.trim().toUpperCase();
-    final result = await _classes
-        .where('inviteCode', isEqualTo: normalized)
-        .limit(1)
-        .get();
+    final result =
+        await _classes
+            .where('inviteCode', isEqualTo: normalized)
+            .limit(1)
+            .get();
     if (result.docs.isEmpty) throw StateError('invite-code-not-found');
 
     final classReference = result.docs.single.reference;
-    final memberReference =
-        classReference.collection(FirebasePaths.members).doc(userId);
+    final memberReference = classReference
+        .collection(FirebasePaths.members)
+        .doc(userId);
     final membershipReference = _memberships(userId).doc(classReference.id);
 
     return _firestore.runTransaction((transaction) async {
@@ -114,13 +118,10 @@ class ClassRemoteDataSource {
         'name': userName.trim(),
         'joinedAt': FieldValue.serverTimestamp(),
       });
-      transaction.set(
-        membershipReference,
-        {
-          ...dto.toMembershipFirestore('tutee'),
-          'memberCount': dto.memberCount + 1,
-        },
-      );
+      transaction.set(membershipReference, {
+        ...dto.toMembershipFirestore('tutee'),
+        'memberCount': dto.memberCount + 1,
+      });
       transaction.update(classReference, {
         'memberCount': FieldValue.increment(1),
         'updatedAt': FieldValue.serverTimestamp(),
@@ -129,12 +130,66 @@ class ClassRemoteDataSource {
     });
   }
 
+  Future<List<StudyClassDto>> getMyClasses(String uid) async {
+    final snapshot =
+        await _memberships(uid).orderBy('joinedAt', descending: true).get();
+    return snapshot.docs
+        .map(StudyClassDto.fromFirestore)
+        .toList(growable: false);
+  }
+
+  Future<bool> ownsAnyClass(String uid) async {
+    final snapshot =
+        await _classes.where('tutorId', isEqualTo: uid).limit(1).get();
+    return snapshot.docs.isNotEmpty;
+  }
+
+  Future<void> leaveClass({required String userId, required String classId}) {
+    final classReference = _classes.doc(classId);
+    final memberReference = classReference
+        .collection(FirebasePaths.members)
+        .doc(userId);
+    final membershipReference = _memberships(userId).doc(classId);
+    return _firestore.runTransaction((transaction) async {
+      final classSnapshot = await transaction.get(classReference);
+      final memberSnapshot = await transaction.get(memberReference);
+      transaction.delete(membershipReference);
+      if (memberSnapshot.exists) transaction.delete(memberReference);
+      if (classSnapshot.exists && memberSnapshot.exists) {
+        transaction.update(classReference, {
+          'memberCount': FieldValue.increment(-1),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    });
+  }
+
+  Future<void> updateMemberName({
+    required String userId,
+    required String name,
+  }) async {
+    final memberships = await _memberships(userId).get();
+    if (memberships.docs.isEmpty) return;
+    final batch = _firestore.batch();
+    for (final membership in memberships.docs) {
+      batch.update(
+        _classes
+            .doc(membership.id)
+            .collection(FirebasePaths.members)
+            .doc(userId),
+        {'name': name},
+      );
+    }
+    await batch.commit();
+  }
+
   String _inviteCode() {
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    final suffix = List.generate(
-      6,
-      (_) => alphabet[_random.nextInt(alphabet.length)],
-    ).join();
+    final suffix =
+        List.generate(
+          6,
+          (_) => alphabet[_random.nextInt(alphabet.length)],
+        ).join();
     return 'STUDY-$suffix';
   }
 }

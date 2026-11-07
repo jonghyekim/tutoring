@@ -25,5 +25,20 @@ abstract interface class AuthRepository {
 
   Future<void> saveRole({required String uid, required UserRole role});
 
+  Future<void> updateName({required String uid, required String name});
+
+  /// Confirms the signed-in user's identity right before a sensitive action
+  /// such as deleting the account.
+  Future<void> reauthenticateWithPassword(String password);
+
+  Future<void> reauthenticateWithGoogle();
+
+  /// Removes `users/{uid}`; the account itself is deleted by [deleteAccount].
+  Future<void> deleteProfile(String uid);
+
+  /// Deletes the signed-in Firebase Auth user. Requires a recent sign-in,
+  /// so call one of the reauthenticate methods first.
+  Future<void> deleteAccount();
+
   Future<void> signOut();
 }

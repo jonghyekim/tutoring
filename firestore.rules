@@ -54,7 +54,8 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if isOwner(uid);
       allow create, update: if isOwner(uid) && hasValidRole();
-      allow delete: if false;
+      // Account deletion removes the profile from the client.
+      allow delete: if isOwner(uid);
 
       match /classMemberships/{classId} {
         allow read: if isOwner(uid);
@@ -115,7 +116,9 @@ service cloud.firestore {
           get(
             /databases/$(database)/documents/classes/$(request.resource.data.classId)/quizzes/$(request.resource.data.quizId)
           ).data.status == 'published';
-        allow update, delete: if false;
+        // Attempts are immutable; only account deletion removes them.
+        allow update: if false;
+        allow delete: if isOwner(uid);
       }
 
       match /reviews/{reviewId} {
@@ -147,12 +150,20 @@ service cloud.firestore {
         request.resource.data.tutorId == request.auth.uid &&
         request.resource.data.memberCount == 1 &&
         request.resource.data.inviteCode is string;
+      // Besides the tutor, a joining user may raise memberCount by one and
+      // a current member may lower it by one while leaving.
       allow update: if isSignedIn() && (
         resource.data.tutorId == request.auth.uid ||
         (
           request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['memberCount', 'updatedAt']) &&
-          request.resource.data.memberCount == resource.data.memberCount + 1
+          (
+            request.resource.data.memberCount == resource.data.memberCount + 1 ||
+            (
+              request.resource.data.memberCount == resource.data.memberCount - 1 &&
+              isClassMember(classId)
+            )
+          )
         )
       );
       allow delete: if isSignedIn() && resource.data.tutorId == request.auth.uid;

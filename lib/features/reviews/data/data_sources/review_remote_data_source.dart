@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:tutoring/core/firebase/firebase_paths.dart';
+import 'package:tutoring/core/firebase/firestore_batch.dart';
 import 'package:tutoring/features/reviews/data/dtos/review_dto.dart';
 import 'package:tutoring/features/reviews/domain/entities/review_item.dart';
 import 'package:tutoring/features/reviews/domain/entities/review_status.dart';
@@ -101,4 +102,7 @@ class ReviewRemoteDataSource {
     required String userId,
     required String reviewId,
   }) => _reviews(userId).doc(reviewId).delete();
+
+  Future<void> deleteAllForUser(String userId) =>
+      deleteAllDocuments(_firestore, _reviews(userId));
 }

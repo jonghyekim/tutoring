@@ -26,6 +26,7 @@ GoRouter _router() => GoRouter(
   initialLocation: AppRoutes.home,
   routes: [
     GoRoute(path: AppRoutes.home, builder: (_, _) => const HomeScreen()),
+    GoRoute(path: AppRoutes.my, builder: (_, _) => const _Stub('my page')),
     GoRoute(
       path: AppRoutes.classPath,
       builder: (_, state) => _Stub('class ${state.pathParameters['classId']}'),
@@ -133,12 +134,11 @@ void main() {
     expect(find.text('2개'), findsOneWidget);
   });
 
-  testWidgets('desktop avatar menu offers 마이 페이지', (tester) async {
+  testWidgets('the avatar opens 마이 directly', (tester) async {
     await tester.pumpAtSize(_app(), TestScreenSizes.desktop);
-    await tester.tap(find.byTooltip('프로필 메뉴'));
-    await tester.pumpAndSettle();
-    expect(find.text('마이 페이지'), findsOneWidget);
-    expect(find.text('로그아웃'), findsOneWidget);
+    await tester.tap(find.byTooltip('마이'));
+    await _settle(tester);
+    expect(find.text('my page'), findsOneWidget);
   });
 
   testWidgets('search lists classes and notes and opens the reader', (

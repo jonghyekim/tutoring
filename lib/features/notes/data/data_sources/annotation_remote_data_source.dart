@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:tutoring/core/firebase/firebase_paths.dart';
+import 'package:tutoring/core/firebase/firestore_batch.dart';
 import 'package:tutoring/features/notes/data/dtos/annotation_dto.dart';
 import 'package:tutoring/features/notes/domain/entities/study_annotation.dart';
 
@@ -14,20 +15,22 @@ class AnnotationRemoteDataSource {
           .doc(userId)
           .collection(FirebasePaths.annotations);
 
+  Future<void> deleteAllForUser(String userId) =>
+      deleteAllDocuments(_firestore, _annotations(userId));
+
   Stream<List<AnnotationDto>> watchAnnotations({
     required String userId,
     required String noteId,
   }) {
-    return _annotations(userId)
-        .where('noteId', isEqualTo: noteId)
-        .snapshots()
-        .map((snapshot) {
-          final items = snapshot.docs
-              .map(AnnotationDto.fromFirestore)
-              .toList(growable: true);
-          items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-          return List.unmodifiable(items);
-        });
+    return _annotations(
+      userId,
+    ).where('noteId', isEqualTo: noteId).snapshots().map((snapshot) {
+      final items = snapshot.docs
+          .map(AnnotationDto.fromFirestore)
+          .toList(growable: true);
+      items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      return List.unmodifiable(items);
+    });
   }
 
   Future<AnnotationDto> createAnnotation({
@@ -71,10 +74,9 @@ class AnnotationRemoteDataSource {
 
   Future<void> saveAnnotation(StudyAnnotation annotation) {
     final dto = AnnotationDto.fromDomain(annotation);
-    return _annotations(annotation.userId).doc(annotation.id).set(
-      dto.toFirestore(),
-      SetOptions(merge: true),
-    );
+    return _annotations(
+      annotation.userId,
+    ).doc(annotation.id).set(dto.toFirestore(), SetOptions(merge: true));
   }
 
   Future<void> deleteAnnotation({

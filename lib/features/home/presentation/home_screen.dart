@@ -15,6 +15,7 @@ import 'package:tutoring/features/classes/presentation/controllers/class_provide
 import 'package:tutoring/features/classes/presentation/widgets/class_add_sheet.dart';
 import 'package:tutoring/features/classes/presentation/widgets/class_info_sheet.dart';
 import 'package:tutoring/features/home/presentation/controllers/home_summary.dart';
+import 'package:tutoring/features/home/presentation/widgets/home_bottom_nav.dart';
 import 'package:tutoring/features/home/presentation/widgets/home_search_sheet.dart';
 import 'package:tutoring/features/notes/domain/entities/study_note.dart';
 import 'package:tutoring/features/notes/presentation/controllers/note_providers.dart';
@@ -51,7 +52,6 @@ class HomeScreen extends ConsumerWidget {
     return AppResponsiveScaffold(
       maxWidth: AppLayout.dashboardMaxWidth,
       appBar: _HomeHeader(
-        showMyEntry: isDesktop,
         onBellPressed: () => _showMessage(context, '알림은 준비 중이에요.'),
         onSearchPressed: () => showHomeSearchSheet(context, userId: userId),
       ),
@@ -109,7 +109,8 @@ class HomeScreen extends ConsumerWidget {
           ],
         ),
       ),
-      bottomNavigationBar: isDesktop ? null : const _HomeBottomNav(),
+      bottomNavigationBar:
+          isDesktop ? null : const HomeBottomNav(selected: HomeTab.home),
     );
   }
 
@@ -121,15 +122,12 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _HomeHeader extends ConsumerWidget implements PreferredSizeWidget {
+class _HomeHeader extends StatelessWidget implements PreferredSizeWidget {
   const _HomeHeader({
-    required this.showMyEntry,
     required this.onBellPressed,
     required this.onSearchPressed,
   });
 
-  /// Desktop has no bottom tabs, so 마이 lives in the avatar menu.
-  final bool showMyEntry;
   final VoidCallback onBellPressed;
   final VoidCallback onSearchPressed;
 
@@ -137,7 +135,7 @@ class _HomeHeader extends ConsumerWidget implements PreferredSizeWidget {
   Size get preferredSize => const Size.fromHeight(AppLayout.topBarHeight);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final compact = context.screenType == ScreenType.mobile;
     return AppTopBar(
       leading: Row(
@@ -185,40 +183,29 @@ class _HomeHeader extends ConsumerWidget implements PreferredSizeWidget {
           onPressed: onSearchPressed,
         ),
         const SizedBox(width: 6),
-        PopupMenuButton<String>(
-          tooltip: '프로필 메뉴',
-          offset: const Offset(0, 46),
-          color: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          onSelected: (value) async {
-            if (value == 'my') {
-              _showMessage(context, '마이 페이지는 준비 중이에요.');
-              return;
-            }
-            if (value != 'logout') return;
-            await ref.read(authRepositoryProvider).signOut();
-            if (context.mounted) context.go(AppRoutes.login);
-          },
-          itemBuilder:
-              (_) => [
-                if (showMyEntry)
-                  const PopupMenuItem(value: 'my', child: Text('마이 페이지')),
-                const PopupMenuItem(value: 'logout', child: Text('로그아웃')),
-              ],
-          child: Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.border.withValues(alpha: .8),
-                width: 2,
+        // The avatar opens 마이 directly; logout lives there.
+        Semantics(
+          button: true,
+          label: '마이',
+          child: Tooltip(
+            message: '마이',
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => context.go(AppRoutes.my),
+              child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: AppColors.border.withValues(alpha: .8),
+                    width: 2,
+                  ),
+                ),
+                child: const CircleAvatar(
+                  radius: 18,
+                  backgroundColor: AppColors.homePeach,
+                  backgroundImage: AssetImage('$_assetRoot/profile.png'),
+                ),
               ),
-            ),
-            child: const CircleAvatar(
-              radius: 18,
-              backgroundColor: AppColors.homePeach,
-              backgroundImage: AssetImage('$_assetRoot/profile.png'),
             ),
           ),
         ),
@@ -1143,90 +1130,6 @@ class _LoadError extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// 홈 · 마이 tabs, mobile and tablet only.
-class _HomeBottomNav extends StatelessWidget {
-  const _HomeBottomNav();
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    child: DecoratedBox(
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppColors.homeDivider)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 60,
-          child: Row(
-            children: [
-              Expanded(
-                child: _BottomNavItem(
-                  asset: '$_assetRoot/home.svg',
-                  label: '홈',
-                  selected: true,
-                  onTap: () {},
-                ),
-              ),
-              Expanded(
-                child: _BottomNavItem(
-                  asset: '$_assetRoot/my.svg',
-                  label: '마이',
-                  selected: false,
-                  onTap: () => _showMessage(context, '마이 페이지는 준비 중이에요.'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _BottomNavItem extends StatelessWidget {
-  const _BottomNavItem({
-    required this.asset,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String asset;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = selected ? AppColors.homeBrown : AppColors.homeMuted;
-    return InkWell(
-      onTap: onTap,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SvgPicture.asset(
-            asset,
-            width: 18,
-            height: 18,
-            colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: .3,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 void _showMessage(BuildContext context, String message) {

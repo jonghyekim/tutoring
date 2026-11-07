@@ -39,15 +39,19 @@ tablet and desktop:
     `showAppSheet`, `AdaptiveAuthFrame`), see "Responsive layout" below
 15. Firestore security rules with emulator tests for the user-owned
     collections and class members
+16. 마이 (`/my`): profile card, learning summary, settings (rename with the
+    class member-name snapshot, tutor ↔ tutee role change, password reset
+    mail for email accounts), draft privacy / terms / my-data pages, logout
+    and real account deletion (see "Account deletion" below)
 
 The home watches the signed-in user's `classMemberships` stream through the domain
 `ClassRepository` contract. Creating a class and joining by invite code update the
 class, member, and user membership documents atomically.
 
-Still extension points: tutor member management and student detail, MY page,
-class settings and leaving a class, a richer quiz result screen, notifications,
-study discovery, the peer-activity feed, and any AI assistant (which must go
-through a server, never an API key in the app).
+Still extension points: tutor member management and student detail, class
+settings and leaving a single class from its own screen, a richer quiz result
+screen, notifications, study discovery, the peer-activity feed, and any AI
+assistant (which must go through a server, never an API key in the app).
 
 ## Dependency direction
 
@@ -183,6 +187,23 @@ updates the review items. Rules allow a learner to read and write their own
 reviews, require the composite id, `wrongCount >= 1` on create and a
 non-decreasing `wrongCount` on update, and deny tutors any read.
 
+## Account deletion
+
+`DeleteAccountUseCase` (features/profile/domain) is the one operation that
+spans every repository, which is why it is a use case rather than a controller
+method. The order is deliberate: a tutor who still owns classes is refused
+before anything changes (`ClassRepository.ownsAnyClass`); the identity is
+confirmed next (`AuthRepository.reauthenticateWithPassword` or
+`reauthenticateWithGoogle`) so the final Firebase Auth deletion cannot fail on
+`requires-recent-login` after data is gone; then every membership is left
+(`leaveClass`: member document, membership document and `memberCount - 1` in
+one transaction), annotations, reviews and quiz attempts are deleted in
+batches (`core/firebase/firestore_batch.dart`), the profile document is removed
+and the Auth user last. Rules allow owners to delete their profile and
+attempts and let a current member lower `memberCount` by one; the emulator
+tests cover those cases. `AuthUser.providerIds` tells the 마이 screen whether
+to ask for a password or open the Google popup.
+
 ## Responsive layout
 
 `AppBreakpoints` is the only source of width classes: mobile `< 600`, tablet
@@ -230,8 +251,8 @@ Recommended order:
 
 1. Tutor member list and student detail (names from `members`, per-student
    attempts, encourage / feedback actions once specified)
-2. MY page, class info edits, leaving a class (members + classMemberships in
-   one transaction), tutor class settings
+2. Class info edits and leaving a single class from its screen (reuse
+   `ClassRepository.leaveClass`), tutor class settings and class deletion
 3. Quiz result screen rebuilt from the stored `QuizAttempt`
    (`/classes/:classId/quizzes/:quizId/attempts/:attemptId`)
 4. Home leftovers: study discovery, notifications, peer activity feed

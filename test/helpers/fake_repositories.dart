@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tutoring/core/theme/app_scroll_behavior.dart';
 import 'package:tutoring/core/theme/app_theme.dart';
+import 'package:tutoring/core/errors/app_exception.dart';
 import 'package:tutoring/features/auth/domain/entities/auth_user.dart';
 import 'package:tutoring/features/auth/domain/entities/user_profile.dart';
 import 'package:tutoring/features/auth/domain/entities/user_role.dart';
@@ -240,16 +241,70 @@ QuizAttempt sampleAttempt({
 );
 
 class FakeAuthRepository implements AuthRepository {
-  FakeAuthRepository({required this.user, this.profile});
+  FakeAuthRepository({
+    required this.user,
+    this.profile,
+    List<String>? log,
+    this.failReauth = false,
+  }) : log = log ?? [];
 
   final AuthUser? user;
   final UserProfile? profile;
+
+  /// Every write, in order, shared with the other fakes when a test passes
+  /// the same list (`auth.updateName:…`, `auth.deleteAccount`, ...).
+  final List<String> log;
+
+  /// When true both reauthentication methods throw, like a wrong password.
+  final bool failReauth;
 
   @override
   Stream<AuthUser?> watchAuthState() => Stream.value(user);
 
   @override
   Future<UserProfile?> getProfile(String uid) async => profile;
+
+  @override
+  Future<void> saveRole({required String uid, required UserRole role}) async {
+    log.add('auth.saveRole:${role.name}');
+  }
+
+  @override
+  Future<void> updateName({required String uid, required String name}) async {
+    log.add('auth.updateName:$name');
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail(String email) async {
+    log.add('auth.resetMail:$email');
+  }
+
+  @override
+  Future<void> reauthenticateWithPassword(String password) async {
+    log.add('auth.reauth.password');
+    if (failReauth) throw const AuthException('비밀번호가 맞지 않아요.');
+  }
+
+  @override
+  Future<void> reauthenticateWithGoogle() async {
+    log.add('auth.reauth.google');
+    if (failReauth) throw const AuthException('Google 확인이 취소됐어요.');
+  }
+
+  @override
+  Future<void> deleteProfile(String uid) async {
+    log.add('auth.deleteProfile');
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    log.add('auth.deleteAccount');
+  }
+
+  @override
+  Future<void> signOut() async {
+    log.add('auth.signOut');
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -270,11 +325,39 @@ List<ClassMember> sampleMembers() => [
 ];
 
 class FakeClassRepository implements ClassRepository {
-  FakeClassRepository(this.classes, {List<ClassMember>? members})
-    : members = members ?? sampleMembers();
+  FakeClassRepository(
+    this.classes, {
+    List<ClassMember>? members,
+    List<String>? log,
+  }) : members = members ?? sampleMembers(),
+       log = log ?? [];
 
   final List<StudyClass> classes;
   final List<ClassMember> members;
+  final List<String> log;
+
+  @override
+  Future<List<StudyClass>> getMyClasses(String userId) async => classes;
+
+  @override
+  Future<bool> ownsAnyClass(String userId) async =>
+      classes.any((studyClass) => studyClass.tutorId == userId);
+
+  @override
+  Future<void> leaveClass({
+    required String userId,
+    required String classId,
+  }) async {
+    log.add('classes.leave:$classId');
+  }
+
+  @override
+  Future<void> updateMemberName({
+    required String userId,
+    required String name,
+  }) async {
+    log.add('classes.memberName:$name');
+  }
 
   @override
   Stream<List<ClassMember>> watchMembers(String classId) =>
@@ -334,11 +417,21 @@ class FakeNoteRepository implements NoteRepository {
 /// In-memory annotations. Writes land in [annotations] so a test can assert
 /// them; the stream emits once, so the screen does not refresh afterwards.
 class FakeAnnotationRepository implements AnnotationRepository {
-  FakeAnnotationRepository([List<StudyAnnotation> seed = const []])
-    : annotations = [...seed];
+  FakeAnnotationRepository([
+    List<StudyAnnotation> seed = const [],
+    List<String>? log,
+  ]) : annotations = [...seed],
+       log = log ?? [];
 
   final List<StudyAnnotation> annotations;
+  final List<String> log;
   var _nextId = 0;
+
+  @override
+  Future<void> deleteAllForUser(String userId) async {
+    annotations.removeWhere((item) => item.userId == userId);
+    log.add('annotations.deleteAll');
+  }
 
   @override
   Stream<List<StudyAnnotation>> watchAnnotations({
@@ -439,9 +532,16 @@ class FakeQuizRepository implements QuizRepository {
 }
 
 class FakeQuizAttemptRepository implements QuizAttemptRepository {
-  FakeQuizAttemptRepository(this.attempts);
+  FakeQuizAttemptRepository(this.attempts, {List<String>? log})
+    : log = log ?? [];
 
   final List<QuizAttempt> attempts;
+  final List<String> log;
+
+  @override
+  Future<void> deleteAllForUser(String userId) async {
+    log.add('attempts.deleteAll');
+  }
 
   @override
   Stream<List<QuizAttempt>> watchAttempts(String userId) => Stream.value(
@@ -515,10 +615,18 @@ List<ReviewItem> sampleReviews() => [
 
 /// In-memory review list applying the same upsert rule as Firestore.
 class FakeReviewRepository implements ReviewRepository {
-  FakeReviewRepository([List<ReviewItem>? seed])
-    : items = {for (final item in seed ?? const <ReviewItem>[]) item.id: item};
+  FakeReviewRepository([List<ReviewItem>? seed, List<String>? log])
+    : items = {for (final item in seed ?? const <ReviewItem>[]) item.id: item},
+      log = log ?? [];
 
   final Map<String, ReviewItem> items;
+  final List<String> log;
+
+  @override
+  Future<void> deleteAllForUser(String userId) async {
+    items.removeWhere((_, item) => item.userId == userId);
+    log.add('reviews.deleteAll');
+  }
 
   /// Injectable clock so tests can assert timestamps.
   DateTime Function() clock = DateTime.now;
@@ -628,14 +736,25 @@ Widget buildSignedInApp({
   List<QuizAttempt>? attempts,
   FakeReviewRepository? reviews,
   List<Override> extraOverrides = const [],
+  List<String>? log,
+  bool failReauth = false,
 }) => ProviderScope(
   overrides: [
     ...extraOverrides,
     authRepositoryProvider.overrideWithValue(
-      FakeAuthRepository(user: user, profile: profileFor(user, role)),
+      FakeAuthRepository(
+        user: user,
+        profile: profileFor(user, role),
+        log: log,
+        failReauth: failReauth,
+      ),
     ),
     classRepositoryProvider.overrideWithValue(
-      FakeClassRepository(classes ?? [sampleClass()], members: members),
+      FakeClassRepository(
+        classes ?? [sampleClass()],
+        members: members,
+        log: log,
+      ),
     ),
     noteRepositoryProvider.overrideWithValue(
       FakeNoteRepository(
@@ -649,7 +768,8 @@ Widget buildSignedInApp({
       ),
     ),
     annotationRepositoryProvider.overrideWithValue(
-      annotationRepository ?? FakeAnnotationRepository(annotations ?? const []),
+      annotationRepository ??
+          FakeAnnotationRepository(annotations ?? const [], log),
     ),
     quizRepositoryProvider.overrideWithValue(
       FakeQuizRepository(
@@ -662,11 +782,12 @@ Widget buildSignedInApp({
       ),
     ),
     reviewRepositoryProvider.overrideWithValue(
-      reviews ?? FakeReviewRepository(),
+      reviews ?? FakeReviewRepository(null, log),
     ),
     quizAttemptRepositoryProvider.overrideWithValue(
       FakeQuizAttemptRepository(
         attempts ?? [sampleAttempt(id: 'attempt-1', quizId: 'quiz-1')],
+        log: log,
       ),
     ),
   ],

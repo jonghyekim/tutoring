@@ -4,6 +4,8 @@ abstract final class AppRoutes {
   static const register = '/register';
   static const roleSelection = '/role-selection';
   static const home = '/home';
+  static const my = '/my';
+  static const policyPath = '/my/policy/:kind';
   static const classPath = '/classes/:classId';
   static const classNotesPath = '/classes/:classId/notes';
   static const noteReaderPath = '/classes/:classId/notes/:noteId';
@@ -21,6 +23,7 @@ abstract final class AppRoutes {
   static const reviewSessionPath = '/classes/:classId/review/session';
   static const reviewDetailPath = '/classes/:classId/review/:reviewId';
 
+  static String policy(String kind) => '/my/policy/$kind';
   static String classDetail(String classId) => '/classes/$classId';
   static String classNotes(String classId) => '/classes/$classId/notes';
   static String noteReader(
@@ -35,8 +38,8 @@ abstract final class AppRoutes {
       queryParameters: {'targetBlockId': targetBlockId},
     ).toString();
   }
-  static String tutorNotes(String classId) =>
-      '/classes/$classId/manage/notes';
+
+  static String tutorNotes(String classId) => '/classes/$classId/manage/notes';
   static String newTutorNote(String classId) =>
       '/classes/$classId/manage/notes/new';
   static String editTutorNote(String classId, String noteId) =>

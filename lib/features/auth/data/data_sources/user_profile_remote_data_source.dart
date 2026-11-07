@@ -34,6 +34,13 @@ class UserProfileRemoteDataSource {
     await reference.set(dto.toFirestore());
   }
 
+  Future<void> updateName(String uid, String name) => _user(uid).set({
+    'name': name,
+    'updatedAt': FieldValue.serverTimestamp(),
+  }, SetOptions(merge: true));
+
+  Future<void> deleteProfile(String uid) => _user(uid).delete();
+
   Future<void> saveRole(String uid, UserRole role) async {
     final user = _auth.currentUser;
     if (user != null && user.uid == uid) await ensureProfile(user);
