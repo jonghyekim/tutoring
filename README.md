@@ -13,7 +13,9 @@ multiple-choice quizzes, reorder questions, save drafts, publish/unpublish, edit
 and delete them. Note quiz blocks can link to any question in a published quiz.
 Tutees can solve published quizzes with immediate feedback, store independent
 attempts for every run, and answer the same questions inline from Note Quick
-Check blocks.
+Check blocks. Wrong answers feed a personal review list (오답 노트) with detail
+and retry screens, and every signed-in screen follows one responsive frame for
+mobile, tablet and desktop.
 
 ## Stack
 
@@ -28,6 +30,14 @@ Check blocks.
 ```bash
 flutter pub get
 flutter run -d chrome
+```
+
+Firestore rules tests run against the emulator (needs Node and Java):
+
+```bash
+cd firestore_rules_test
+npm install
+npm run test:emulator
 ```
 
 Firebase Authentication and the Seoul-region Firestore database are connected to
@@ -121,7 +131,39 @@ available, but normal note creation now happens in the Tutor Note Editor.
 - Quick Check에서도 동일하게 동작
 - 이동 후에도 Memo·Highlight·Bookmark·필기 유지
   
+### 복습 (오답 노트)
+- 퀴즈·Quick Check 오답 시 `users/{uid}/reviews/{classId_quizId_questionId}`에 자동 upsert
+- 같은 문제를 다시 틀리면 wrongCount 증가, 다시 맞히면 `reviewed`
+- 클래스 복습 목록: 요약 카드, 전체 / 복습 필요 / 다시 확인함 필터
+- 복습 상세: 내가 고른 답 vs 정답, 해설, 관련 노트 이동, 다시 확인함 표시 / 삭제
+- 다시 풀기 세션: 진행바 + n/m, 정답이면 reviewed 처리, QuizAttempt는 저장하지 않음
+- 학생 클래스 홈·드로어·홈 요약 카드에 남은 복습 수 표시
+- 문제가 삭제·비공개되면 안내 카드 표시 (크래시 없음)
+
+### 홈
+- 인사말에 프로필 이름 표시
+- 오늘의 요약: 학생은 오늘 푼 퀴즈 수 · 남은 복습 수, 튜터는 작성 중 노트 · 이번 주 게시 수
+- 클래스 카드에 최신 게시 노트 제목, ⋯로 클래스 정보 시트
+- 검색: 내 클래스 이름 + 게시 노트 제목, 탭하면 이동
+- 클래스가 없을 때 안내 화면
+- 미구현(TODO): 스터디 탐색, 알림, 동료 학습자 활동, 마이 페이지
+
+### 반응형 (모바일 · 태블릿 · PC)
+- 기준: `AppBreakpoints` 하나 (mobile <600 / tablet 600~1199 / desktop ≥1200)
+- 모든 로그인 후 화면이 `AppResponsiveScaffold` 가운데 칼럼 사용 (기본 780, 리더 720, 홈 1024)
+- 클래스 메뉴: 모바일·태블릿 드로어, PC는 햄버거로 여닫는 280px 사이드바
+- 모달 시트: 모바일 전체 너비, 태블릿 좌우 64 여백, PC 가운데 다이얼로그
+- 인증 화면: 태블릿·PC에서 가운데 폰 카드
+- 홈 클래스 카드 1 / 2 / 3열, 모바일에서 가로 카드는 세로로 쌓기, 터치 높이 48 이상
+- 에디터 저장·게시는 하단 고정 바, 노트 리더 ←/→ 키로 이전·다음 노트
+- 390×844 / 600×1024 / 1024×1366 / 1440×900 위젯 테스트로 overflow 검증
+
 ### Firestore
+- Review:
+  - users/{uid}/reviews/{classId_quizId_questionId}
+  - 본인만 읽기·쓰기, 튜터 읽기 불가
+  - 생성 시 wrongCount 1, 수정 시 wrongCount 감소 불가
+- 규칙 테스트: `firestore_rules_test/` (classMemberships, members, quizAttempts, reviews)
 - Quiz:
   - classes/{classId}/quizzes/{quizId}
   - classes/{classId}/quizzes/{quizId}/questions/{questionId}
