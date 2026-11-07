@@ -30,4 +30,9 @@ abstract interface class ReviewRepository {
     required String userId,
     required String reviewId,
   });
+
+  Future<void> deleteReview({
+    required String userId,
+    required String reviewId,
+  });
 }

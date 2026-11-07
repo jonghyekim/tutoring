@@ -288,6 +288,7 @@ ReviewItem sampleReview({
   String userId = 'tutee-1',
   String classId = 'class-1',
   String quizId = 'quiz-1',
+  String? noteId = 'note-3',
 }) => ReviewItem(
   id: ReviewItem.idFor(
     classId: classId,
@@ -298,7 +299,7 @@ ReviewItem sampleReview({
   classId: classId,
   quizId: quizId,
   questionId: questionId,
-  noteId: 'note-3',
+  noteId: noteId,
   blockId: null,
   topic: topic,
   prompt: prompt,
@@ -342,6 +343,9 @@ class FakeReviewRepository implements ReviewRepository {
   /// Injectable clock so tests can assert timestamps.
   DateTime Function() clock = DateTime.now;
 
+  /// When true every write throws, like undeployed security rules.
+  bool failWrites = false;
+
   @override
   Stream<List<ReviewItem>> watchReviews({
     required String userId,
@@ -371,6 +375,7 @@ class FakeReviewRepository implements ReviewRepository {
     required String prompt,
     required int selectedOptionIndex,
   }) async {
+    if (failWrites) throw StateError('permission-denied');
     final id = ReviewItem.idFor(
       classId: classId,
       quizId: quizId,
@@ -404,6 +409,15 @@ class FakeReviewRepository implements ReviewRepository {
       status: ReviewStatus.reviewed,
       updatedAt: clock(),
     );
+  }
+
+  @override
+  Future<void> deleteReview({
+    required String userId,
+    required String reviewId,
+  }) async {
+    if (failWrites) throw StateError('permission-denied');
+    items.remove(reviewId);
   }
 }
 

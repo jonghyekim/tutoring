@@ -100,6 +100,7 @@ class QuickCheckSolver extends ConsumerWidget {
           onSelectAnswer: controller.selectAnswer,
           showQuestionLabel: false,
           isReviewSaved: session.isReviewSaved,
+          isReviewSaveFailed: session.isReviewSaveFailed,
           onRelatedNote:
               targetNoteId == null
                   ? null

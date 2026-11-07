@@ -9,6 +9,7 @@ class QuizFeedbackCard extends StatelessWidget {
     required this.correct,
     required this.explanation,
     this.reviewSaved = false,
+    this.reviewSaveFailed = false,
     this.relatedNoteTitle,
     this.onRelatedNote,
   });
@@ -18,6 +19,9 @@ class QuizFeedbackCard extends StatelessWidget {
 
   /// Shows the "복습 목록에 자동으로 추가했어요" line.
   final bool reviewSaved;
+
+  /// Shows the "복습 목록에 저장하지 못했어요" line instead.
+  final bool reviewSaveFailed;
 
   final String? relatedNoteTitle;
   final VoidCallback? onRelatedNote;
@@ -70,23 +74,32 @@ class QuizFeedbackCard extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         ExplanationBody(explanation),
-        if (reviewSaved) ...[
+        if (reviewSaved || reviewSaveFailed) ...[
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
-              color: AppColors.softGray,
+              color: reviewSaved ? AppColors.softGray : AppColors.coralSoft,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Icon(Icons.bookmark, size: 14, color: AppColors.homeBrown),
-                SizedBox(width: 8),
+                Icon(
+                  reviewSaved ? Icons.bookmark : Icons.error_outline,
+                  size: 14,
+                  color: reviewSaved ? AppColors.homeBrown : AppColors.coralDark,
+                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '복습 목록에 자동으로 추가했어요.',
+                    reviewSaved
+                        ? '복습 목록에 자동으로 추가했어요.'
+                        : '복습 목록에 저장하지 못했어요. 네트워크나 권한을 확인해주세요.',
                     style: TextStyle(
-                      color: AppColors.textSecondary,
+                      color:
+                          reviewSaved
+                              ? AppColors.textSecondary
+                              : AppColors.coralDark,
                       fontSize: 12,
                     ),
                   ),

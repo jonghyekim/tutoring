@@ -71,8 +71,16 @@ void main() {
     () => buildSignedInApp(
       home: const TuteeQuizListScreen(classId: 'class-1'),
       user: tuteeUser,
+      attempts: [
+        sampleAttempt(id: 'attempt-1', quizId: 'quiz-1'),
+        sampleAttempt(id: 'attempt-2', quizId: 'quiz-1'),
+      ],
     ),
     sizes: sizes,
+    verify: (tester, size) async {
+      expect(find.text('최근 점수 3/4 · 2번 풀었어요'), findsOneWidget);
+      expect(find.text('다시 풀기'), findsOneWidget);
+    },
   );
 
   testAtScreenSizes(

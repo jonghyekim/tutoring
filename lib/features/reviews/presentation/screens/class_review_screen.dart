@@ -72,11 +72,8 @@ class _ClassReviewScreenState extends ConsumerState<ClassReviewScreen> {
               child: CircularProgressIndicator(color: AppColors.coral),
             ),
         error:
-            (_, _) => Center(
-              child: TextButton(
-                onPressed: () => ref.invalidate(classReviewsProvider(key)),
-                child: const Text('다시 불러오기'),
-              ),
+            (_, _) => _LoadError(
+              onRetry: () => ref.invalidate(classReviewsProvider(key)),
             ),
         data:
             (items) =>
@@ -191,6 +188,43 @@ class _ClassTitle extends StatelessWidget {
         child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
     ],
+  );
+}
+
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.cloud_off_outlined, size: 36, color: AppColors.textFaint),
+          const SizedBox(height: AppSpacing.sm),
+          const Text(
+            '복습 목록을 불러오지 못했어요.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AppColors.homeInk,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          const Text(
+            '네트워크 연결이나 Firestore 규칙 배포 상태를 확인해주세요.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          FilledButton(onPressed: onRetry, child: const Text('다시 시도')),
+        ],
+      ),
+    ),
   );
 }
 

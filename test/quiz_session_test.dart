@@ -110,6 +110,44 @@ void main() {
     expect(reviewRepository.items, hasLength(1));
   });
 
+  test('a failed review write is reported but does not block the quiz',
+      () async {
+    final reviewRepository = FakeReviewRepository()..failWrites = true;
+    final attemptRepository = _FakeAttemptRepository();
+    final controller = QuizSessionController(
+      quizRepository: _FakeQuizRepository(),
+      attemptRepository: attemptRepository,
+      reviewRepository: reviewRepository,
+      args: (
+        userId: 'tutee-1',
+        classId: 'class-1',
+        quizId: 'quiz-1',
+        questionId: null,
+        noteId: null,
+      ),
+    );
+    addTearDown(controller.dispose);
+    await _waitForLoad(controller);
+
+    controller.selectAnswer(0);
+    await controller.checkAnswer();
+    expect(controller.state.isAnswerChecked, isTrue);
+    expect(controller.state.isReviewSaved, isFalse);
+    expect(controller.state.isReviewSaveFailed, isTrue);
+    expect(reviewRepository.items, isEmpty);
+
+    await controller.next();
+    expect(controller.state.isReviewSaveFailed, isFalse);
+    controller.selectAnswer(1);
+    await controller.checkAnswer();
+    await controller.next();
+    controller.selectAnswer(1);
+    await controller.checkAnswer();
+    await controller.next();
+    expect(controller.state.isComplete, isTrue);
+    expect(attemptRepository.attempts, hasLength(1));
+  });
+
   test('a Quick Check miss is recorded with the question and host note',
       () async {
     final reviewRepository = FakeReviewRepository();

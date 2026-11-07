@@ -41,6 +41,7 @@ class QuizSessionState {
     required this.isSubmitting,
     required this.attemptId,
     required this.isReviewSaved,
+    required this.isReviewSaveFailed,
     required this.errorMessage,
   });
 
@@ -56,6 +57,7 @@ class QuizSessionState {
     isSubmitting: false,
     attemptId: null,
     isReviewSaved: false,
+    isReviewSaveFailed: false,
     errorMessage: null,
   );
 
@@ -72,6 +74,9 @@ class QuizSessionState {
 
   /// True once the current wrong answer is stored in the review list.
   final bool isReviewSaved;
+
+  /// True when storing the current wrong answer failed (rules, network).
+  final bool isReviewSaveFailed;
   final String? errorMessage;
 
   QuizQuestion? get currentQuestion =>
@@ -104,6 +109,7 @@ class QuizSessionState {
     bool? isSubmitting,
     String? attemptId,
     bool? isReviewSaved,
+    bool? isReviewSaveFailed,
     String? errorMessage,
     bool clearSelectedAnswer = false,
     bool clearError = false,
@@ -121,6 +127,7 @@ class QuizSessionState {
     isSubmitting: isSubmitting ?? this.isSubmitting,
     attemptId: attemptId ?? this.attemptId,
     isReviewSaved: isReviewSaved ?? this.isReviewSaved,
+    isReviewSaveFailed: isReviewSaveFailed ?? this.isReviewSaveFailed,
     errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
   );
 }
@@ -196,6 +203,7 @@ class QuizSessionController extends StateNotifier<QuizSessionState> {
       isAnswerChecked: true,
       answers: [...state.answers, answer],
       isReviewSaved: false,
+      isReviewSaveFailed: false,
       clearError: true,
     );
     if (!answer.isCorrect) await _recordReview(question, answer.selectedAnswer);
@@ -212,13 +220,14 @@ class QuizSessionController extends StateNotifier<QuizSessionState> {
       currentQuestionIndex: state.currentQuestionIndex + 1,
       isAnswerChecked: false,
       isReviewSaved: false,
+      isReviewSaveFailed: false,
       clearSelectedAnswer: true,
       clearError: true,
     );
   }
 
-  /// Wrong answers go to the learner's review list. A failure here is
-  /// swallowed on purpose: review bookkeeping must never block the quiz.
+  /// Wrong answers go to the learner's review list. A failure never blocks
+  /// the quiz; it is only surfaced as a line in the feedback card.
   Future<void> _recordReview(QuizQuestion question, int selectedAnswer) async {
     final quiz = state.quiz;
     if (quiz == null) return;
@@ -239,7 +248,8 @@ class QuizSessionController extends StateNotifier<QuizSessionState> {
       if (!mounted || state.currentQuestion?.id != question.id) return;
       state = state.copyWith(isReviewSaved: true);
     } catch (_) {
-      // Keep the quiz going; the review list will catch up on the next miss.
+      if (!mounted || state.currentQuestion?.id != question.id) return;
+      state = state.copyWith(isReviewSaveFailed: true);
     }
   }
 

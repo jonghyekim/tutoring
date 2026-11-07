@@ -93,6 +93,7 @@ class _QuizList extends StatelessWidget {
           _QuizCard(
             quiz: quiz,
             latestAttempt: _latestAttempt(quiz),
+            attemptCount: _attemptsFor(quiz).length,
             onStart: () => context.push(
               AppRoutes.solveQuiz(classId, quiz.id),
             ),
@@ -102,14 +103,16 @@ class _QuizList extends StatelessWidget {
     ],
   );
 
+  List<QuizAttempt> _attemptsFor(StudyQuiz quiz) => attempts
+      .where(
+        (attempt) =>
+            attempt.quizId == quiz.id &&
+            attempt.totalQuestions == quiz.questionCount,
+      )
+      .toList(growable: false);
+
   QuizAttempt? _latestAttempt(StudyQuiz quiz) {
-    final matches = attempts
-        .where(
-          (attempt) =>
-              attempt.quizId == quiz.id &&
-              attempt.totalQuestions == quiz.questionCount,
-        )
-        .toList(growable: false);
+    final matches = _attemptsFor(quiz).toList(growable: true);
     if (matches.isEmpty) return null;
     matches.sort((a, b) => b.completedAt.compareTo(a.completedAt));
     return matches.first;
@@ -120,12 +123,30 @@ class _QuizCard extends StatelessWidget {
   const _QuizCard({
     required this.quiz,
     required this.latestAttempt,
+    required this.attemptCount,
     required this.onStart,
   });
 
   final StudyQuiz quiz;
   final QuizAttempt? latestAttempt;
+  final int attemptCount;
   final VoidCallback onStart;
+
+  /// "최근 점수 3/4 · 2번 풀었어요" once attempted; the quiz counts as attempted
+  /// only after its last question was completed.
+  String get _statusLabel {
+    final latest = latestAttempt;
+    if (latest == null) return '아직 풀지 않았어요';
+    return '최근 점수 ${latest.correctCount}/${latest.totalQuestions} · $attemptCount번 풀었어요';
+  }
+
+  Color get _statusColor {
+    final latest = latestAttempt;
+    if (latest == null) return AppColors.textSecondary;
+    return latest.correctCount == latest.totalQuestions
+        ? AppColors.sageDark
+        : AppColors.coralDark;
+  }
 
   @override
   Widget build(BuildContext context) => Container(
@@ -165,11 +186,9 @@ class _QuizCard extends StatelessWidget {
                 children: [
                   Text('${quiz.questionCount}문제'),
                   Text(
-                    latestAttempt == null ? '아직 풀지 않았어요' : '완료',
+                    _statusLabel,
                     style: TextStyle(
-                      color: latestAttempt == null
-                          ? AppColors.textSecondary
-                          : AppColors.sageDark,
+                      color: _statusColor,
                       fontWeight: FontWeight.w700,
                     ),
                   ),

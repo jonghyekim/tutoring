@@ -19,6 +19,7 @@ class QuizQuestionCard extends StatelessWidget {
     this.questionNumber,
     this.showQuestionLabel = true,
     this.isReviewSaved = false,
+    this.isReviewSaveFailed = false,
     this.relatedNoteTitle,
     this.onRelatedNote,
     this.footer,
@@ -33,6 +34,7 @@ class QuizQuestionCard extends StatelessWidget {
   final int? questionNumber;
   final bool showQuestionLabel;
   final bool isReviewSaved;
+  final bool isReviewSaveFailed;
   final String? relatedNoteTitle;
   final VoidCallback? onRelatedNote;
   final Widget? footer;
@@ -107,6 +109,7 @@ class QuizQuestionCard extends StatelessWidget {
           correct: isCorrect,
           explanation: question.explanation,
           reviewSaved: !isCorrect && isReviewSaved,
+          reviewSaveFailed: !isCorrect && isReviewSaveFailed,
           relatedNoteTitle: relatedNoteTitle,
           onRelatedNote: onRelatedNote,
         ),

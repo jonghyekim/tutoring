@@ -269,6 +269,7 @@ class _QuestionPage extends ConsumerWidget {
               onSelectAnswer: controller.selectAnswer,
               questionNumber: session.currentQuestionIndex + 1,
               isReviewSaved: session.isReviewSaved,
+          isReviewSaveFailed: session.isReviewSaveFailed,
               relatedNoteTitle: relatedNoteTitle,
               onRelatedNote:
                   noteId == null

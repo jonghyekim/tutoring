@@ -87,4 +87,9 @@ class ReviewRemoteDataSource {
     'status': ReviewStatus.reviewed.firestoreValue,
     'updatedAt': Timestamp.fromDate(DateTime.now()),
   });
+
+  Future<void> deleteReview({
+    required String userId,
+    required String reviewId,
+  }) => _reviews(userId).doc(reviewId).delete();
 }
