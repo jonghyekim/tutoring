@@ -59,17 +59,24 @@ class QuickCheckSolver extends ConsumerWidget {
     final String? targetNoteId =
         relatedNoteId == null || relatedNoteId.isEmpty ? null : relatedNoteId;
     final buttonStyle = FilledButton.styleFrom(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      backgroundColor: AppColors.coral,
+      foregroundColor: Colors.white,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      minimumSize: const Size(0, 44),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     );
-    final footer =
+    final Widget button =
         !session.isAnswerChecked
-            ? FilledButton(
+            ? FilledButton.icon(
               onPressed:
                   session.selectedAnswer == null
                       ? null
                       : controller.checkAnswer,
               style: buttonStyle,
-              child: const Text('정답 확인'),
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(Icons.check, size: 16),
+              label: const Text('정답 확인'),
             )
             : FilledButton(
               onPressed:
@@ -89,6 +96,8 @@ class QuickCheckSolver extends ConsumerWidget {
                       )
                       : Text(session.isComplete ? '저장됨' : '결과 저장'),
             );
+    // Figma 06 keeps the action small and at the right of the card.
+    final footer = Align(alignment: Alignment.centerRight, child: button);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -99,6 +108,7 @@ class QuickCheckSolver extends ConsumerWidget {
           isAnswerChecked: session.isAnswerChecked,
           onSelectAnswer: controller.selectAnswer,
           showQuestionLabel: false,
+          compact: true,
           isReviewSaved: session.isReviewSaved,
           isReviewSaveFailed: session.isReviewSaveFailed,
           onRelatedNote:

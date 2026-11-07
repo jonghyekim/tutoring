@@ -28,6 +28,7 @@ class QuizQuestionCard extends StatelessWidget {
     this.relatedNoteTitle,
     this.onRelatedNote,
     this.footer,
+    this.compact = false,
   });
 
   final QuizQuestion question;
@@ -47,6 +48,9 @@ class QuizQuestionCard extends StatelessWidget {
   final String? relatedNoteTitle;
   final VoidCallback? onRelatedNote;
   final Widget? footer;
+
+  /// Inline Quick Check: smaller prompt and a tighter gap to the options.
+  final bool compact;
 
   bool get isCorrect => selectedAnswer == question.correctOptionIndex;
 
@@ -69,7 +73,9 @@ class QuizQuestionCard extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                questionNumber == null ? 'QUESTION' : 'QUESTION $questionNumber',
+                questionNumber == null
+                    ? 'QUESTION'
+                    : 'QUESTION $questionNumber',
                 style: const TextStyle(
                   color: AppColors.coral,
                   fontSize: 11,
@@ -117,15 +123,23 @@ class QuizQuestionCard extends StatelessWidget {
       ],
       InlineCodeText(
         question.prompt,
-        style: const TextStyle(
-          color: AppColors.homeInk,
-          fontSize: 24,
-          height: 1.4,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.2,
-        ),
+        style:
+            compact
+                ? const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 18,
+                  height: 1.4,
+                  fontWeight: FontWeight.w600,
+                )
+                : const TextStyle(
+                  color: AppColors.homeInk,
+                  fontSize: 24,
+                  height: 1.4,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
+                ),
       ),
-      const SizedBox(height: 24),
+      SizedBox(height: compact ? 16 : 24),
       for (var index = 0; index < question.options.length; index++) ...[
         if (index > 0) const SizedBox(height: 12),
         QuizOptionTile(

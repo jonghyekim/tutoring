@@ -4,6 +4,7 @@ import 'package:tutoring/features/classes/presentation/screens/class_home_screen
 import 'package:tutoring/features/classes/presentation/screens/tutor_class_home_screen.dart';
 import 'package:tutoring/features/home/presentation/home_screen.dart';
 import 'package:tutoring/features/notes/presentation/screens/notes_list_screen.dart';
+import 'package:tutoring/features/notes/presentation/screens/note_reader_screen.dart';
 import 'package:tutoring/features/notes/presentation/screens/tutor_notes_screen.dart';
 import 'package:tutoring/features/quizzes/presentation/screens/tutee_quiz_list_screen.dart';
 import 'package:tutoring/features/quizzes/presentation/screens/tutor_quiz_list_screen.dart';
@@ -31,7 +32,11 @@ void main() {
 
   testAtScreenSizes(
     'home without classes',
-    () => buildSignedInApp(home: const HomeScreen(), user: tuteeUser, classes: []),
+    () => buildSignedInApp(
+      home: const HomeScreen(),
+      user: tuteeUser,
+      classes: [],
+    ),
     sizes: sizes,
   );
 
@@ -64,6 +69,19 @@ void main() {
       user: tuteeUser,
     ),
     sizes: sizes,
+  );
+
+  testAtScreenSizes(
+    'note reader',
+    () => buildSignedInApp(
+      home: const NoteReaderScreen(classId: 'class-1', noteId: 'note-2'),
+      user: tuteeUser,
+      blocks: sampleBlocks(),
+    ),
+    sizes: sizes,
+    verify: (tester, size) async {
+      expect(find.text('Quick Check'), findsOneWidget);
+    },
   );
 
   testAtScreenSizes(

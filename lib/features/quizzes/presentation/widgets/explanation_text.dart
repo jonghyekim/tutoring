@@ -48,6 +48,36 @@ List<ExplanationSegment> parseExplanation(String text) {
   return segments;
 }
 
+/// [text] as a span in which `code` spans are [CodeChip]s. A text that is a
+/// single code span becomes plain monospace instead. Shared by [InlineCodeText]
+/// and the note reader's selectable paragraphs.
+TextSpan inlineCodeSpan(String text, {required TextStyle style}) {
+  final whole = _wholeInlineCode.firstMatch(text);
+  if (whole != null) {
+    return TextSpan(
+      text: whole.group(1),
+      style: InlineCodeText.monoStyle(style),
+    );
+  }
+  final spans = <InlineSpan>[];
+  var cursor = 0;
+  for (final match in _inlineCode.allMatches(text)) {
+    if (match.start > cursor) {
+      spans.add(TextSpan(text: text.substring(cursor, match.start)));
+    }
+    spans.add(
+      WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: CodeChip(match.group(1)!, baseStyle: style),
+      ),
+    );
+    cursor = match.end;
+  }
+  if (spans.isEmpty) return TextSpan(text: text, style: style);
+  if (cursor < text.length) spans.add(TextSpan(text: text.substring(cursor)));
+  return TextSpan(style: style, children: spans);
+}
+
 /// Text in which `code` spans render as monospace chips. A label that is a
 /// single code span renders as plain monospace text instead.
 class InlineCodeText extends StatelessWidget {
@@ -65,40 +95,11 @@ class InlineCodeText extends StatelessWidget {
   final TextOverflow? overflow;
 
   @override
-  Widget build(BuildContext context) {
-    final whole = _wholeInlineCode.firstMatch(text);
-    if (whole != null) {
-      return Text(
-        whole.group(1)!,
-        style: monoStyle(style),
-        maxLines: maxLines,
-        overflow: overflow,
-      );
-    }
-    final spans = <InlineSpan>[];
-    var cursor = 0;
-    for (final match in _inlineCode.allMatches(text)) {
-      if (match.start > cursor) {
-        spans.add(TextSpan(text: text.substring(cursor, match.start)));
-      }
-      spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: CodeChip(match.group(1)!, baseStyle: style),
-        ),
-      );
-      cursor = match.end;
-    }
-    if (spans.isEmpty) {
-      return Text(text, style: style, maxLines: maxLines, overflow: overflow);
-    }
-    if (cursor < text.length) spans.add(TextSpan(text: text.substring(cursor)));
-    return Text.rich(
-      TextSpan(style: style, children: spans),
-      maxLines: maxLines,
-      overflow: overflow,
-    );
-  }
+  Widget build(BuildContext context) => Text.rich(
+    inlineCodeSpan(text, style: style),
+    maxLines: maxLines,
+    overflow: overflow,
+  );
 
   static TextStyle monoStyle(TextStyle base) => base.copyWith(
     fontFamily: monoFontFamily,

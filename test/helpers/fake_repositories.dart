@@ -17,6 +17,8 @@ import 'package:tutoring/features/notes/domain/entities/study_note.dart';
 import 'package:tutoring/features/notes/domain/repositories/annotation_repository.dart';
 import 'package:tutoring/features/notes/domain/repositories/note_repository.dart';
 import 'package:tutoring/features/notes/presentation/controllers/note_providers.dart';
+import 'package:go_router/go_router.dart';
+import 'package:tutoring/features/quizzes/domain/entities/quiz_answer.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_attempt.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_question.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_status.dart';
@@ -81,6 +83,90 @@ StudyNote sampleNote({
   publishedAt: status == NoteStatus.published ? testDate : null,
 );
 
+/// Reader fixture: heading, two paragraphs with `code` spans, a code card
+/// and one Quick Check pointing at `quiz-1 / question-1`.
+List<NoteBlock> sampleBlocks({String noteId = 'note-2'}) => [
+  NoteBlock(
+    id: 'block-1',
+    noteId: noteId,
+    type: NoteBlockType.heading2,
+    order: 0,
+    content: 'Dictionary 만들기',
+    language: null,
+  ),
+  NoteBlock(
+    id: 'block-2',
+    noteId: noteId,
+    type: NoteBlockType.paragraph,
+    order: 1,
+    content:
+        '중괄호 `{ }`를 사용하거나 내장 함수 `dict()`를 호출하여 생성합니다. '
+        '키는 문자열이나 숫자처럼 불변(Immutable) 타입이어야 합니다.',
+    language: null,
+  ),
+  NoteBlock(
+    id: 'block-3',
+    noteId: noteId,
+    type: NoteBlockType.code,
+    order: 2,
+    content:
+        '# 학생 이름(Key)과 점수(Value) 매핑\n'
+        'scores = { "Tom": 90, "Jane": 85 }\n\n'
+        'print(scores["Tom"])  # 90 출력',
+    language: 'python',
+  ),
+  NoteBlock(
+    id: 'block-4',
+    noteId: noteId,
+    type: NoteBlockType.paragraph,
+    order: 3,
+    content:
+        '대괄호 `scores["Key"]` 구문은 딕셔너리에 대상 키가 존재하지 않을 경우 '
+        'KeyError 예외를 발생시키며 프로그램을 중단시킵니다.',
+    language: null,
+  ),
+  NoteBlock(
+    id: 'block-5',
+    noteId: noteId,
+    type: NoteBlockType.quiz,
+    order: 4,
+    content: '',
+    language: null,
+    quizId: 'quiz-1',
+    questionId: 'question-1',
+  ),
+];
+
+QuizAnswer sampleAnswer(String questionId, {bool isCorrect = true}) =>
+    QuizAnswer(
+      questionId: questionId,
+      selectedAnswer: isCorrect ? 1 : 0,
+      isCorrect: isCorrect,
+      answeredAt: testDate,
+    );
+
+/// A memo on [blockId] (or the whole note when null).
+StudyAnnotation sampleMemo({
+  required String id,
+  required String content,
+  String? blockId = 'block-4',
+  String? selectedText,
+  String noteId = 'note-2',
+}) => StudyAnnotation(
+  id: id,
+  userId: tuteeUser.uid,
+  classId: 'class-1',
+  noteId: noteId,
+  blockId: blockId,
+  type: AnnotationType.memo,
+  content: content,
+  selectedText: selectedText,
+  startOffset: null,
+  endOffset: null,
+  createdAt: testDate,
+  updatedAt: testDate,
+);
+
 StudyQuiz sampleQuiz({
   required String id,
   String classId = 'class-1',
@@ -139,17 +225,20 @@ QuizAttempt sampleAttempt({
   required String quizId,
   String userId = 'tutee-1',
   String classId = 'class-1',
+  String? noteId,
+  int totalQuestions = 4,
+  List<QuizAnswer> answers = const [],
 }) => QuizAttempt(
   id: id,
   userId: userId,
   classId: classId,
   quizId: quizId,
-  noteId: null,
+  noteId: noteId,
   startedAt: testDate,
   completedAt: testDate.add(const Duration(minutes: 3)),
-  totalQuestions: 4,
+  totalQuestions: totalQuestions,
   correctCount: 3,
-  answers: const [],
+  answers: answers,
 );
 
 class FakeAuthRepository implements AuthRepository {
@@ -211,9 +300,10 @@ class FakeClassRepository implements ClassRepository {
 }
 
 class FakeNoteRepository implements NoteRepository {
-  FakeNoteRepository(this.notes);
+  FakeNoteRepository(this.notes, {this.blocks = const []});
 
   final List<StudyNote> notes;
+  final List<NoteBlock> blocks;
 
   @override
   Stream<List<StudyNote>> watchPublishedNotes(String classId) =>
@@ -227,21 +317,90 @@ class FakeNoteRepository implements NoteRepository {
       .cast<StudyNote?>()
       .firstWhere((note) => note!.id == noteId, orElse: () => null);
 
+  List<NoteBlock> _blocksOf(String noteId) =>
+      blocks.where((block) => block.noteId == noteId).toList(growable: false);
+
+  @override
+  Future<List<NoteBlock>> getNoteBlocks(String classId, String noteId) async =>
+      _blocksOf(noteId);
+
   @override
   Stream<List<NoteBlock>> watchNoteBlocks(String classId, String noteId) =>
-      Stream.value(const []);
+      Stream.value(_blocksOf(noteId));
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('${invocation.memberName}');
 }
 
+/// In-memory annotations. Writes land in [annotations] so a test can assert
+/// them; the stream emits once, so the screen does not refresh afterwards.
 class FakeAnnotationRepository implements AnnotationRepository {
+  FakeAnnotationRepository([List<StudyAnnotation> seed = const []])
+    : annotations = [...seed];
+
+  final List<StudyAnnotation> annotations;
+  var _nextId = 0;
+
   @override
   Stream<List<StudyAnnotation>> watchAnnotations({
     required String userId,
     required String noteId,
-  }) => Stream.value(const []);
+  }) => Stream.value(
+    annotations
+        .where((item) => item.userId == userId && item.noteId == noteId)
+        .toList(growable: false),
+  );
+
+  @override
+  Future<StudyAnnotation> createAnnotation({
+    required String userId,
+    required String classId,
+    required String noteId,
+    required String? blockId,
+    required AnnotationType type,
+    required String content,
+    String? selectedText,
+    int? startOffset,
+    int? endOffset,
+  }) async {
+    final annotation = StudyAnnotation(
+      id: 'annotation-${_nextId++}',
+      userId: userId,
+      classId: classId,
+      noteId: noteId,
+      blockId: blockId,
+      type: type,
+      content: content,
+      selectedText: selectedText,
+      startOffset: startOffset,
+      endOffset: endOffset,
+      createdAt: testDate,
+      updatedAt: testDate,
+    );
+    annotations.add(annotation);
+    return annotation;
+  }
+
+  @override
+  Future<void> updateAnnotation(StudyAnnotation annotation) async {
+    final index = annotations.indexWhere((item) => item.id == annotation.id);
+    if (index >= 0) annotations[index] = annotation;
+  }
+
+  @override
+  Future<void> saveAnnotation(StudyAnnotation annotation) async {
+    annotations.removeWhere((item) => item.id == annotation.id);
+    annotations.add(annotation);
+  }
+
+  @override
+  Future<void> deleteAnnotation({
+    required String userId,
+    required String annotationId,
+  }) async {
+    annotations.removeWhere((item) => item.id == annotationId);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -271,8 +430,10 @@ class FakeQuizRepository implements QuizRepository {
       .firstWhere((quiz) => quiz!.id == quizId, orElse: () => null);
 
   @override
-  Future<List<QuizQuestion>> getQuestions(String classId, String quizId) async =>
-      questions.where((q) => q.quizId == quizId).toList(growable: false);
+  Future<List<QuizQuestion>> getQuestions(
+    String classId,
+    String quizId,
+  ) async => questions.where((q) => q.quizId == quizId).toList(growable: false);
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -442,14 +603,19 @@ class FakeReviewRepository implements ReviewRepository {
   }
 }
 
-/// A signed-in app shell with every repository replaced by a fake.
+/// A signed-in app shell with every repository replaced by a fake. Pass
+/// [home] for one screen, or [router] when the test navigates between routes.
 Widget buildSignedInApp({
-  required Widget home,
+  Widget? home,
+  GoRouter? router,
   required AuthUser user,
   UserRole role = UserRole.tutee,
   List<StudyClass>? classes,
   List<ClassMember>? members,
   List<StudyNote>? notes,
+  List<NoteBlock>? blocks,
+  List<StudyAnnotation>? annotations,
+  FakeAnnotationRepository? annotationRepository,
   List<StudyQuiz>? quizzes,
   List<QuizQuestion>? questions,
   List<QuizAttempt>? attempts,
@@ -470,9 +636,12 @@ Widget buildSignedInApp({
               sampleNote(id: 'note-2', week: 2),
               sampleNote(id: 'note-1', week: 1, status: NoteStatus.draft),
             ],
+        blocks: blocks ?? const [],
       ),
     ),
-    annotationRepositoryProvider.overrideWithValue(FakeAnnotationRepository()),
+    annotationRepositoryProvider.overrideWithValue(
+      annotationRepository ?? FakeAnnotationRepository(annotations ?? const []),
+    ),
     quizRepositoryProvider.overrideWithValue(
       FakeQuizRepository(
         quizzes ??
@@ -492,9 +661,16 @@ Widget buildSignedInApp({
       ),
     ),
   ],
-  child: MaterialApp(
-    theme: AppTheme.light,
-    scrollBehavior: const AppScrollBehavior(),
-    home: home,
-  ),
+  child:
+      router != null
+          ? MaterialApp.router(
+            theme: AppTheme.light,
+            scrollBehavior: const AppScrollBehavior(),
+            routerConfig: router,
+          )
+          : MaterialApp(
+            theme: AppTheme.light,
+            scrollBehavior: const AppScrollBehavior(),
+            home: home,
+          ),
 );

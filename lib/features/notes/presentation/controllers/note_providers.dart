@@ -11,19 +11,19 @@ export 'package:tutoring/features/notes/data/note_data_providers.dart'
 
 typedef NoteKey = ({String classId, String noteId});
 typedef AnnotationKey = ({String userId, String noteId});
-typedef QuickCheckKey = ({
-  String classId,
-  String quizId,
-  String questionId,
-});
+typedef QuickCheckKey = ({String classId, String quizId, String questionId});
 
-final publishedNotesProvider =
-    StreamProvider.family<List<StudyNote>, String>((ref, classId) {
+final publishedNotesProvider = StreamProvider.family<List<StudyNote>, String>((
+  ref,
+  classId,
+) {
   return ref.watch(noteRepositoryProvider).watchPublishedNotes(classId);
 });
 
-final allNotesProvider =
-    StreamProvider.family<List<StudyNote>, String>((ref, classId) {
+final allNotesProvider = StreamProvider.family<List<StudyNote>, String>((
+  ref,
+  classId,
+) {
   return ref.watch(noteRepositoryProvider).watchAllNotes(classId);
 });
 
@@ -31,16 +31,22 @@ final noteProvider = FutureProvider.family<StudyNote?, NoteKey>((ref, key) {
   return ref.watch(noteRepositoryProvider).getNote(key.classId, key.noteId);
 });
 
-final noteBlocksProvider =
-    StreamProvider.family<List<NoteBlock>, NoteKey>((ref, key) {
+final noteBlocksProvider = StreamProvider.family<List<NoteBlock>, NoteKey>((
+  ref,
+  key,
+) {
   return ref
       .watch(noteRepositoryProvider)
       .watchNoteBlocks(key.classId, key.noteId);
 });
 
-final quickCheckProvider =
-    StreamProvider.family<QuickCheck?, QuickCheckKey>((ref, key) {
-  return ref.watch(noteRepositoryProvider).watchQuickCheck(
+final quickCheckProvider = StreamProvider.family<QuickCheck?, QuickCheckKey>((
+  ref,
+  key,
+) {
+  return ref
+      .watch(noteRepositoryProvider)
+      .watchQuickCheck(
         classId: key.classId,
         quizId: key.quizId,
         questionId: key.questionId,
@@ -49,11 +55,10 @@ final quickCheckProvider =
 
 final annotationsProvider =
     StreamProvider.family<List<StudyAnnotation>, AnnotationKey>((ref, key) {
-  return ref.watch(annotationRepositoryProvider).watchAnnotations(
-        userId: key.userId,
-        noteId: key.noteId,
-      );
-});
+      return ref
+          .watch(annotationRepositoryProvider)
+          .watchAnnotations(userId: key.userId, noteId: key.noteId);
+    });
 
 final annotationControllerProvider =
     AsyncNotifierProvider<AnnotationController, void>(AnnotationController.new);
@@ -69,11 +74,11 @@ class NoteActionController extends AsyncNotifier<void> {
     required String classId,
     required String noteId,
     required NoteStatus status,
-  }) => _run(() => ref.read(noteRepositoryProvider).setNoteStatus(
-        classId: classId,
-        noteId: noteId,
-        status: status,
-      ));
+  }) => _run(
+    () => ref
+        .read(noteRepositoryProvider)
+        .setNoteStatus(classId: classId, noteId: noteId, status: status),
+  );
 
   Future<String?> publishNote({
     required String classId,
@@ -130,12 +135,8 @@ class NoteActionController extends AsyncNotifier<void> {
     }
   }
 
-  Future<bool> deleteNote({
-    required String classId,
-    required String noteId,
-  }) => _run(
-        () => ref.read(noteRepositoryProvider).deleteNote(classId, noteId),
-      );
+  Future<bool> deleteNote({required String classId, required String noteId}) =>
+      _run(() => ref.read(noteRepositoryProvider).deleteNote(classId, noteId));
 
   Future<bool> _run(Future<void> Function() action) async {
     if (state.isLoading) return false;
@@ -149,20 +150,36 @@ class AnnotationController extends AsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
+  /// [selectedText] is the sentence the memo was written from, if any.
   Future<bool> addMemo({
     required String userId,
     required String classId,
     required String noteId,
     required String? blockId,
     required String content,
-  }) => _run(() => ref.read(annotationRepositoryProvider).createAnnotation(
-        userId: userId,
-        classId: classId,
-        noteId: noteId,
-        blockId: blockId,
-        type: AnnotationType.memo,
-        content: content.trim(),
-      ));
+    String? selectedText,
+  }) => _run(
+    () => ref
+        .read(annotationRepositoryProvider)
+        .createAnnotation(
+          userId: userId,
+          classId: classId,
+          noteId: noteId,
+          blockId: blockId,
+          type: AnnotationType.memo,
+          content: content.trim(),
+          selectedText: selectedText,
+        ),
+  );
+
+  Future<bool> updateMemo(StudyAnnotation memo, {required String content}) =>
+      _run(
+        () => ref
+            .read(annotationRepositoryProvider)
+            .updateAnnotation(
+              memo.copyWith(content: content.trim(), updatedAt: DateTime.now()),
+            ),
+      );
 
   Future<bool> toggleBookmark({
     required String userId,
@@ -170,23 +187,23 @@ class AnnotationController extends AsyncNotifier<void> {
     required String noteId,
     required StudyAnnotation? bookmark,
   }) => _run(() async {
-        final repository = ref.read(annotationRepositoryProvider);
-        if (bookmark != null) {
-          await repository.deleteAnnotation(
-            userId: userId,
-            annotationId: bookmark.id,
-          );
-        } else {
-          await repository.createAnnotation(
-            userId: userId,
-            classId: classId,
-            noteId: noteId,
-            blockId: null,
-            type: AnnotationType.bookmark,
-            content: '',
-          );
-        }
-      });
+    final repository = ref.read(annotationRepositoryProvider);
+    if (bookmark != null) {
+      await repository.deleteAnnotation(
+        userId: userId,
+        annotationId: bookmark.id,
+      );
+    } else {
+      await repository.createAnnotation(
+        userId: userId,
+        classId: classId,
+        noteId: noteId,
+        blockId: null,
+        type: AnnotationType.bookmark,
+        content: '',
+      );
+    }
+  });
 
   Future<bool> toggleBlockHighlight({
     required String userId,
@@ -195,33 +212,35 @@ class AnnotationController extends AsyncNotifier<void> {
     required NoteBlock block,
     required StudyAnnotation? highlight,
   }) => _run(() async {
-        final repository = ref.read(annotationRepositoryProvider);
-        if (highlight != null) {
-          await repository.deleteAnnotation(
-            userId: userId,
-            annotationId: highlight.id,
-          );
-        } else {
-          await repository.createAnnotation(
-            userId: userId,
-            classId: classId,
-            noteId: noteId,
-            blockId: block.id,
-            type: AnnotationType.highlight,
-            content: '',
-            selectedText: block.content,
-            startOffset: 0,
-            endOffset: block.content.length,
-          );
-        }
-      });
+    final repository = ref.read(annotationRepositoryProvider);
+    if (highlight != null) {
+      await repository.deleteAnnotation(
+        userId: userId,
+        annotationId: highlight.id,
+      );
+    } else {
+      await repository.createAnnotation(
+        userId: userId,
+        classId: classId,
+        noteId: noteId,
+        blockId: block.id,
+        type: AnnotationType.highlight,
+        content: '',
+        selectedText: block.content,
+        startOffset: 0,
+        endOffset: block.content.length,
+      );
+    }
+  });
 
   Future<bool> deleteAnnotation(StudyAnnotation annotation) => _run(
-        () => ref.read(annotationRepositoryProvider).deleteAnnotation(
-              userId: annotation.userId,
-              annotationId: annotation.id,
-            ),
-      );
+    () => ref
+        .read(annotationRepositoryProvider)
+        .deleteAnnotation(
+          userId: annotation.userId,
+          annotationId: annotation.id,
+        ),
+  );
 
   Future<bool> _run(Future<void> Function() action) async {
     if (state.isLoading) return false;
