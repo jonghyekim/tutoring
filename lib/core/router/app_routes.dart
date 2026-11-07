@@ -17,6 +17,7 @@ abstract final class AppRoutes {
       '/classes/:classId/manage/quizzes/:quizId/edit';
   static const tuteeQuizzesPath = '/classes/:classId/quizzes';
   static const solveQuizPath = '/classes/:classId/quizzes/:quizId/solve';
+  static const classReviewPath = '/classes/:classId/review';
 
   static String classDetail(String classId) => '/classes/$classId';
   static String classNotes(String classId) => '/classes/$classId/notes';
@@ -47,4 +48,5 @@ abstract final class AppRoutes {
   static String tuteeQuizzes(String classId) => '/classes/$classId/quizzes';
   static String solveQuiz(String classId, String quizId) =>
       '/classes/$classId/quizzes/$quizId/solve';
+  static String classReview(String classId) => '/classes/$classId/review';
 }

@@ -7,6 +7,8 @@ import 'package:tutoring/features/quizzes/domain/entities/quiz_status.dart';
 import 'package:tutoring/features/quizzes/domain/entities/study_quiz.dart';
 import 'package:tutoring/features/quizzes/domain/repositories/quiz_attempt_repository.dart';
 import 'package:tutoring/features/quizzes/domain/repositories/quiz_repository.dart';
+import 'package:tutoring/features/reviews/data/review_data_providers.dart';
+import 'package:tutoring/features/reviews/domain/repositories/review_repository.dart';
 
 typedef QuizSessionArgs = ({
   String userId,
@@ -21,6 +23,7 @@ final quizSessionControllerProvider = StateNotifierProvider.autoDispose.family<
   return QuizSessionController(
     quizRepository: ref.watch(quizRepositoryProvider),
     attemptRepository: ref.watch(quizAttemptRepositoryProvider),
+    reviewRepository: ref.watch(reviewRepositoryProvider),
     args: args,
   );
 });
@@ -37,6 +40,7 @@ class QuizSessionState {
     required this.isLoading,
     required this.isSubmitting,
     required this.attemptId,
+    required this.isReviewSaved,
     required this.errorMessage,
   });
 
@@ -51,6 +55,7 @@ class QuizSessionState {
     isLoading: true,
     isSubmitting: false,
     attemptId: null,
+    isReviewSaved: false,
     errorMessage: null,
   );
 
@@ -64,6 +69,9 @@ class QuizSessionState {
   final bool isLoading;
   final bool isSubmitting;
   final String? attemptId;
+
+  /// True once the current wrong answer is stored in the review list.
+  final bool isReviewSaved;
   final String? errorMessage;
 
   QuizQuestion? get currentQuestion =>
@@ -95,6 +103,7 @@ class QuizSessionState {
     bool? isLoading,
     bool? isSubmitting,
     String? attemptId,
+    bool? isReviewSaved,
     String? errorMessage,
     bool clearSelectedAnswer = false,
     bool clearError = false,
@@ -111,6 +120,7 @@ class QuizSessionState {
     isLoading: isLoading ?? this.isLoading,
     isSubmitting: isSubmitting ?? this.isSubmitting,
     attemptId: attemptId ?? this.attemptId,
+    isReviewSaved: isReviewSaved ?? this.isReviewSaved,
     errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
   );
 }
@@ -119,6 +129,7 @@ class QuizSessionController extends StateNotifier<QuizSessionState> {
   QuizSessionController({
     required this.quizRepository,
     required this.attemptRepository,
+    required this.reviewRepository,
     required this.args,
   }) : super(QuizSessionState.initial()) {
     _load();
@@ -126,6 +137,7 @@ class QuizSessionController extends StateNotifier<QuizSessionState> {
 
   final QuizRepository quizRepository;
   final QuizAttemptRepository attemptRepository;
+  final ReviewRepository reviewRepository;
   final QuizSessionArgs args;
 
   Future<void> _load() async {
@@ -183,8 +195,10 @@ class QuizSessionController extends StateNotifier<QuizSessionState> {
     state = state.copyWith(
       isAnswerChecked: true,
       answers: [...state.answers, answer],
+      isReviewSaved: false,
       clearError: true,
     );
+    if (!answer.isCorrect) await _recordReview(question, answer.selectedAnswer);
     if (args.questionId != null) await _complete();
   }
 
@@ -197,9 +211,36 @@ class QuizSessionController extends StateNotifier<QuizSessionState> {
     state = state.copyWith(
       currentQuestionIndex: state.currentQuestionIndex + 1,
       isAnswerChecked: false,
+      isReviewSaved: false,
       clearSelectedAnswer: true,
       clearError: true,
     );
+  }
+
+  /// Wrong answers go to the learner's review list. A failure here is
+  /// swallowed on purpose: review bookkeeping must never block the quiz.
+  Future<void> _recordReview(QuizQuestion question, int selectedAnswer) async {
+    final quiz = state.quiz;
+    if (quiz == null) return;
+    final relatedNoteId = question.relatedNoteId;
+    final hasRelatedNote = relatedNoteId != null && relatedNoteId.isNotEmpty;
+    try {
+      await reviewRepository.recordWrongAnswer(
+        userId: args.userId,
+        classId: args.classId,
+        quizId: args.quizId,
+        questionId: question.id,
+        noteId: hasRelatedNote ? relatedNoteId : args.noteId ?? quiz.noteId,
+        blockId: hasRelatedNote ? question.relatedBlockId : null,
+        topic: quiz.title,
+        prompt: question.prompt,
+        selectedOptionIndex: selectedAnswer,
+      );
+      if (!mounted || state.currentQuestion?.id != question.id) return;
+      state = state.copyWith(isReviewSaved: true);
+    } catch (_) {
+      // Keep the quiz going; the review list will catch up on the next miss.
+    }
   }
 
   Future<void> _complete() async {

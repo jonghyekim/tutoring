@@ -3,7 +3,8 @@ import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
 
 /// Full-width top bar. Its leading icon, title, and actions use the same side
-/// padding as the page body. Pass it to `Scaffold.appBar`.
+/// padding as the page body. Pass it to `Scaffold.appBar`. An optional
+/// [bottom] strip (for example a progress bar) hangs under the toolbar.
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   const AppTopBar({
     super.key,
@@ -11,15 +12,19 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.title,
     this.actions = const <Widget>[],
     this.centerTitle = true,
+    this.bottom,
   });
 
   final Widget? leading;
   final Widget? title;
   final List<Widget> actions;
   final bool centerTitle;
+  final PreferredSizeWidget? bottom;
 
   @override
-  Size get preferredSize => const Size.fromHeight(AppLayout.topBarHeight);
+  Size get preferredSize => Size.fromHeight(
+    AppLayout.topBarHeight + (bottom?.preferredSize.height ?? 0),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -31,38 +36,46 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           decoration: const BoxDecoration(
             border: Border(bottom: BorderSide(color: AppColors.homeDivider)),
           ),
-          child: SizedBox(
-            height: AppLayout.topBarHeight,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: AppLayout.horizontalPaddingFor(context.screenType),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: AppLayout.topBarHeight,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: AppLayout.horizontalPaddingFor(
+                      context.screenType,
+                    ),
+                  ),
+                  child: NavigationToolbar(
+                    centerMiddle: centerTitle,
+                    middleSpacing: 12,
+                    leading: leading,
+                    middle:
+                        title == null
+                            ? null
+                            : DefaultTextStyle.merge(
+                              style: const TextStyle(
+                                color: AppColors.homeInk,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              child: title!,
+                            ),
+                    trailing:
+                        actions.isEmpty
+                            ? null
+                            : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: actions,
+                            ),
+                  ),
+                ),
               ),
-              child: NavigationToolbar(
-                centerMiddle: centerTitle,
-                middleSpacing: 12,
-                leading: leading,
-                middle:
-                    title == null
-                        ? null
-                        : DefaultTextStyle.merge(
-                          style: const TextStyle(
-                            color: AppColors.homeInk,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          child: title!,
-                        ),
-                trailing:
-                    actions.isEmpty
-                        ? null
-                        : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: actions,
-                        ),
-              ),
-            ),
+              if (bottom != null) bottom!,
+            ],
           ),
         ),
       ),

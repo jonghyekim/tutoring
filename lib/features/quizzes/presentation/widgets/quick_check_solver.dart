@@ -7,6 +7,9 @@ import 'package:tutoring/features/auth/presentation/controllers/auth_providers.d
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_session_controller.dart';
 import 'package:tutoring/features/quizzes/presentation/widgets/quiz_question_card.dart';
 
+/// One-question Quick Check embedded in a note. Shares the session
+/// controller with the quiz screen, so wrong answers reach the review list
+/// the same way; its buttons stay inline because there is no bottom bar.
 class QuickCheckSolver extends ConsumerWidget {
   const QuickCheckSolver({
     super.key,
@@ -45,14 +48,48 @@ class QuickCheckSolver extends ConsumerWidget {
         color: AppColors.coral,
       );
     }
-    if (session.currentQuestion == null) {
+    final question = session.currentQuestion;
+    if (question == null) {
       return Text(
         session.errorMessage ?? 'Quick Check를 불러오지 못했어요.',
         style: const TextStyle(color: AppColors.textSecondary),
       );
     }
-    final question = session.currentQuestion!;
     final relatedNoteId = question.relatedNoteId;
+    final String? targetNoteId =
+        relatedNoteId == null || relatedNoteId.isEmpty ? null : relatedNoteId;
+    final buttonStyle = FilledButton.styleFrom(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+    );
+    final footer =
+        !session.isAnswerChecked
+            ? FilledButton(
+              onPressed:
+                  session.selectedAnswer == null
+                      ? null
+                      : controller.checkAnswer,
+              style: buttonStyle,
+              child: const Text('정답 확인'),
+            )
+            : FilledButton(
+              onPressed:
+                  session.isSubmitting || session.isComplete
+                      ? null
+                      : controller.next,
+              style: buttonStyle,
+              child:
+                  session.isSubmitting
+                      ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                      : Text(session.isComplete ? '저장됨' : '결과 저장'),
+            );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -60,22 +97,20 @@ class QuickCheckSolver extends ConsumerWidget {
           question: question,
           selectedAnswer: session.selectedAnswer,
           isAnswerChecked: session.isAnswerChecked,
-          isSubmitting: session.isSubmitting,
-          isResultSaved: session.isComplete,
           onSelectAnswer: controller.selectAnswer,
-          onCheckAnswer: controller.checkAnswer,
-          onNext: controller.next,
-          nextLabel: '결과 저장',
           showQuestionLabel: false,
-          onRelatedNote: relatedNoteId == null || relatedNoteId.isEmpty
-              ? null
-              : () => context.push(
+          isReviewSaved: session.isReviewSaved,
+          onRelatedNote:
+              targetNoteId == null
+                  ? null
+                  : () => context.push(
                     AppRoutes.noteReader(
                       classId,
-                      relatedNoteId,
+                      targetNoteId,
                       targetBlockId: question.relatedBlockId,
                     ),
                   ),
+          footer: footer,
         ),
         if (session.errorMessage != null) ...[
           const SizedBox(height: 10),

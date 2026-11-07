@@ -16,6 +16,7 @@ import 'package:tutoring/features/quizzes/presentation/screens/tutor_quiz_editor
 import 'package:tutoring/features/quizzes/presentation/screens/tutor_quiz_list_screen.dart';
 import 'package:tutoring/features/quizzes/presentation/screens/tutee_quiz_list_screen.dart';
 import 'package:tutoring/features/quizzes/presentation/screens/quiz_solve_screen.dart';
+import 'package:tutoring/features/reviews/presentation/screens/class_review_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
@@ -121,6 +122,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => QuizSolveScreen(
           classId: state.pathParameters['classId']!,
           quizId: state.pathParameters['quizId']!,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.classReviewPath,
+        builder: (_, state) => ClassReviewScreen(
+          classId: state.pathParameters['classId']!,
         ),
       ),
     ],

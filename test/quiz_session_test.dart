@@ -6,6 +6,9 @@ import 'package:tutoring/features/quizzes/domain/entities/study_quiz.dart';
 import 'package:tutoring/features/quizzes/domain/repositories/quiz_attempt_repository.dart';
 import 'package:tutoring/features/quizzes/domain/repositories/quiz_repository.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_session_controller.dart';
+import 'package:tutoring/features/reviews/domain/entities/review_status.dart';
+
+import 'helpers/fake_repositories.dart';
 
 void main() {
   test('quiz session checks locally and saves once after final question', () async {
@@ -14,6 +17,7 @@ void main() {
     final controller = QuizSessionController(
       quizRepository: quizRepository,
       attemptRepository: attemptRepository,
+      reviewRepository: FakeReviewRepository(),
       args: (
         userId: 'tutee-1',
         classId: 'class-1',
@@ -45,6 +49,7 @@ void main() {
     final controller = QuizSessionController(
       quizRepository: quizRepository,
       attemptRepository: attemptRepository,
+      reviewRepository: FakeReviewRepository(),
       args: (
         userId: 'tutee-1',
         classId: 'class-1',
@@ -65,9 +70,80 @@ void main() {
     expect(attemptRepository.attempts.single.answers.single.questionId,
         'question-2');
   });
+
+  test('wrong answers are recorded as review items, correct ones are not',
+      () async {
+    final reviewRepository = FakeReviewRepository();
+    final controller = QuizSessionController(
+      quizRepository: _FakeQuizRepository(),
+      attemptRepository: _FakeAttemptRepository(),
+      reviewRepository: reviewRepository,
+      args: (
+        userId: 'tutee-1',
+        classId: 'class-1',
+        quizId: 'quiz-1',
+        questionId: null,
+        noteId: null,
+      ),
+    );
+    addTearDown(controller.dispose);
+    await _waitForLoad(controller);
+
+    controller.selectAnswer(0);
+    await controller.checkAnswer();
+    expect(controller.state.isReviewSaved, isTrue);
+    final review = reviewRepository.items.values.single;
+    expect(review.id, 'class-1_quiz-1_question-1');
+    expect(review.userId, 'tutee-1');
+    expect(review.wrongCount, 1);
+    expect(review.lastSelectedOptionIndex, 0);
+    expect(review.status, ReviewStatus.needsReview);
+    expect(review.topic, 'Dictionary Quiz');
+    expect(review.prompt, '문제 1');
+    expect(review.noteId, 'note-1');
+
+    await controller.next();
+    expect(controller.state.isReviewSaved, isFalse);
+    controller.selectAnswer(1);
+    await controller.checkAnswer();
+    expect(controller.state.isReviewSaved, isFalse);
+    expect(reviewRepository.items, hasLength(1));
+  });
+
+  test('a Quick Check miss is recorded with the question and host note',
+      () async {
+    final reviewRepository = FakeReviewRepository();
+    final controller = QuizSessionController(
+      quizRepository: _FakeQuizRepository(),
+      attemptRepository: _FakeAttemptRepository(),
+      reviewRepository: reviewRepository,
+      args: (
+        userId: 'tutee-1',
+        classId: 'class-1',
+        quizId: 'quiz-1',
+        questionId: 'question-3',
+        noteId: 'note-1',
+      ),
+    );
+    addTearDown(controller.dispose);
+    await _waitForLoad(controller);
+
+    controller.selectAnswer(2);
+    await controller.checkAnswer();
+    expect(controller.state.isComplete, isTrue);
+    expect(controller.state.isReviewSaved, isTrue);
+    final review = reviewRepository.items.values.single;
+    expect(review.questionId, 'question-3');
+    expect(review.noteId, 'note-1');
+    expect(review.lastSelectedOptionIndex, 2);
+  });
 }
 
 Future<void> _waitForLoad(QuizSessionController controller) async {
+  await _settle(controller);
+}
+
+Future<void> _settle(QuizSessionController controller) async {
   for (var index = 0; index < 20 && controller.state.isLoading; index++) {
     await Future<void>.delayed(const Duration(milliseconds: 1));
   }

@@ -9,12 +9,16 @@ class PrimaryButton extends StatelessWidget {
     required this.onPressed,
     this.height = 54,
     this.isLoading = false,
+    this.icon,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final double height;
   final bool isLoading;
+
+  /// Optional trailing icon, e.g. an arrow on "다음 문제".
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +49,16 @@ class PrimaryButton extends StatelessWidget {
                     color: AppColors.surface,
                   ),
                 )
-              : Text(label),
+              : icon == null
+                  ? Text(label)
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(label),
+                        const SizedBox(width: 8),
+                        Icon(icon, size: 18),
+                      ],
+                    ),
         ),
       ),
     );

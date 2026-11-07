@@ -32,6 +32,25 @@ service cloud.firestore {
       ).data.status == 'published';
     }
 
+    // users/{uid}/reviews/{classId_quizId_questionId}: one item per wrong
+    // question, owned by the learner. Tutors cannot read it.
+    function isValidReview(uid, reviewId) {
+      let data = request.resource.data;
+      return data.userId == uid &&
+        data.classId is string &&
+        data.quizId is string &&
+        data.questionId is string &&
+        reviewId == data.classId + '_' + data.quizId + '_' + data.questionId &&
+        data.status in ['needsReview', 'reviewed'] &&
+        data.wrongCount is int &&
+        data.wrongCount >= 1 &&
+        data.lastSelectedOptionIndex is int &&
+        data.topic is string &&
+        data.prompt is string &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     match /users/{uid} {
       allow read: if isOwner(uid);
       allow create, update: if isOwner(uid) && hasValidRole();
@@ -97,6 +116,21 @@ service cloud.firestore {
             /databases/$(database)/documents/classes/$(request.resource.data.classId)/quizzes/$(request.resource.data.quizId)
           ).data.status == 'published';
         allow update, delete: if false;
+      }
+
+      match /reviews/{reviewId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          isValidReview(uid, reviewId) &&
+          request.resource.data.wrongCount == 1 &&
+          isClassMember(request.resource.data.classId);
+        allow update: if isOwner(uid) &&
+          isValidReview(uid, reviewId) &&
+          request.resource.data.classId == resource.data.classId &&
+          request.resource.data.quizId == resource.data.quizId &&
+          request.resource.data.questionId == resource.data.questionId &&
+          request.resource.data.wrongCount >= resource.data.wrongCount;
+        allow delete: if isOwner(uid);
       }
     }
 

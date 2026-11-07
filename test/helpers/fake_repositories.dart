@@ -23,6 +23,10 @@ import 'package:tutoring/features/quizzes/domain/entities/study_quiz.dart';
 import 'package:tutoring/features/quizzes/domain/repositories/quiz_attempt_repository.dart';
 import 'package:tutoring/features/quizzes/domain/repositories/quiz_repository.dart';
 import 'package:tutoring/features/quizzes/data/quiz_data_providers.dart';
+import 'package:tutoring/features/reviews/domain/entities/review_item.dart';
+import 'package:tutoring/features/reviews/domain/entities/review_status.dart';
+import 'package:tutoring/features/reviews/domain/repositories/review_repository.dart';
+import 'package:tutoring/features/reviews/presentation/controllers/review_providers.dart';
 
 /// In-memory repositories for screen tests. Only the read paths the screens
 /// use are implemented; anything else throws through [noSuchMethod].
@@ -92,6 +96,41 @@ StudyQuiz sampleQuiz({
   publishedAt: status == QuizStatus.published ? testDate : null,
   noteId: null,
 );
+
+/// Four-option question. Labels in backticks render as code, and the
+/// explanation carries a fenced block so the parser is exercised.
+QuizQuestion sampleQuestion({
+  required String id,
+  required int order,
+  String quizId = 'quiz-1',
+  String? relatedNoteId = 'note-3',
+  String? relatedBlockId,
+}) => QuizQuestion(
+  id: id,
+  quizId: quizId,
+  type: QuizQuestionType.multipleChoice,
+  prompt: '다음 중 존재하지 않는 key를 안전하게 조회할 수 있는 방법은?',
+  options: const [
+    '`data[key]`',
+    '`data.get(key)`',
+    '`data.fetch(key)`',
+    '`data.search(key)`',
+  ],
+  correctOptionIndex: 1,
+  explanation:
+      '`data[key]` 방식은 존재하지 않는 key를 조회할 때 KeyError 예외를 '
+      '발생시킵니다. 반면 `get()` 메서드는 키가 없을 때 오류 없이 안전하게 '
+      'None이나 지정한 기본값을 반환합니다.\n'
+      '```python\n# 기본값 0 지정 예시\nitem_count = data.get(\'apple\', 0)\n```',
+  order: order,
+  relatedNoteId: relatedNoteId,
+  relatedBlockId: relatedBlockId,
+);
+
+List<QuizQuestion> sampleQuestions() => [
+  for (var index = 0; index < 3; index++)
+    sampleQuestion(id: 'question-${index + 1}', order: index),
+];
 
 QuizAttempt sampleAttempt({
   required String id,
@@ -189,9 +228,10 @@ class FakeAnnotationRepository implements AnnotationRepository {
 }
 
 class FakeQuizRepository implements QuizRepository {
-  FakeQuizRepository(this.quizzes);
+  FakeQuizRepository(this.quizzes, {this.questions = const []});
 
   final List<StudyQuiz> quizzes;
+  final List<QuizQuestion> questions;
 
   @override
   Stream<List<StudyQuiz>> watchAllQuizzes(String classId) =>
@@ -211,7 +251,7 @@ class FakeQuizRepository implements QuizRepository {
 
   @override
   Future<List<QuizQuestion>> getQuestions(String classId, String quizId) async =>
-      const [];
+      questions.where((q) => q.quizId == quizId).toList(growable: false);
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -238,6 +278,81 @@ class FakeQuizAttemptRepository implements QuizAttemptRepository {
       throw UnimplementedError('${invocation.memberName}');
 }
 
+/// In-memory review list applying the same upsert rule as Firestore.
+class FakeReviewRepository implements ReviewRepository {
+  FakeReviewRepository([List<ReviewItem>? seed])
+    : items = {for (final item in seed ?? const <ReviewItem>[]) item.id: item};
+
+  final Map<String, ReviewItem> items;
+
+  /// Injectable clock so tests can assert timestamps.
+  DateTime Function() clock = DateTime.now;
+
+  @override
+  Stream<List<ReviewItem>> watchReviews({
+    required String userId,
+    required String classId,
+  }) => Stream.value(
+    items.values
+        .where((item) => item.userId == userId && item.classId == classId)
+        .toList(growable: true)
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)),
+  );
+
+  @override
+  Future<ReviewItem?> getReview({
+    required String userId,
+    required String reviewId,
+  }) async => items[reviewId];
+
+  @override
+  Future<ReviewItem> recordWrongAnswer({
+    required String userId,
+    required String classId,
+    required String quizId,
+    required String questionId,
+    required String? noteId,
+    required String? blockId,
+    required String topic,
+    required String prompt,
+    required int selectedOptionIndex,
+  }) async {
+    final id = ReviewItem.idFor(
+      classId: classId,
+      quizId: quizId,
+      questionId: questionId,
+    );
+    final next = ReviewItem.recordWrongAnswer(
+      existing: items[id],
+      userId: userId,
+      classId: classId,
+      quizId: quizId,
+      questionId: questionId,
+      noteId: noteId,
+      blockId: blockId,
+      topic: topic,
+      prompt: prompt,
+      selectedOptionIndex: selectedOptionIndex,
+      now: clock(),
+    );
+    items[id] = next;
+    return next;
+  }
+
+  @override
+  Future<void> markReviewed({
+    required String userId,
+    required String reviewId,
+  }) async {
+    final item = items[reviewId];
+    if (item == null) return;
+    items[reviewId] = item.copyWith(
+      status: ReviewStatus.reviewed,
+      updatedAt: clock(),
+    );
+  }
+}
+
 /// A signed-in app shell with every repository replaced by a fake.
 Widget buildSignedInApp({
   required Widget home,
@@ -246,7 +361,9 @@ Widget buildSignedInApp({
   List<StudyClass>? classes,
   List<StudyNote>? notes,
   List<StudyQuiz>? quizzes,
+  List<QuizQuestion>? questions,
   List<QuizAttempt>? attempts,
+  FakeReviewRepository? reviews,
 }) => ProviderScope(
   overrides: [
     authRepositoryProvider.overrideWithValue(
@@ -273,7 +390,11 @@ Widget buildSignedInApp({
               sampleQuiz(id: 'quiz-1'),
               sampleQuiz(id: 'quiz-2', status: QuizStatus.draft),
             ],
+        questions: questions ?? sampleQuestions(),
       ),
+    ),
+    reviewRepositoryProvider.overrideWithValue(
+      reviews ?? FakeReviewRepository(),
     ),
     quizAttemptRepositoryProvider.overrideWithValue(
       FakeQuizAttemptRepository(
