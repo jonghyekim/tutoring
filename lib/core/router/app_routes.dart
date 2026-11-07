@@ -18,6 +18,8 @@ abstract final class AppRoutes {
   static const tuteeQuizzesPath = '/classes/:classId/quizzes';
   static const solveQuizPath = '/classes/:classId/quizzes/:quizId/solve';
   static const classReviewPath = '/classes/:classId/review';
+  static const reviewSessionPath = '/classes/:classId/review/session';
+  static const reviewDetailPath = '/classes/:classId/review/:reviewId';
 
   static String classDetail(String classId) => '/classes/$classId';
   static String classNotes(String classId) => '/classes/$classId/notes';
@@ -49,4 +51,15 @@ abstract final class AppRoutes {
   static String solveQuiz(String classId, String quizId) =>
       '/classes/$classId/quizzes/$quizId/solve';
   static String classReview(String classId) => '/classes/$classId/review';
+  static String reviewDetail(String classId, String reviewId) =>
+      '/classes/$classId/review/$reviewId';
+
+  /// Retry session over the given review ids (comma-separated `ids` query).
+  static String reviewSession(String classId, {required Iterable<String> ids}) {
+    final joined = ids.join(',');
+    return Uri(
+      path: '/classes/$classId/review/session',
+      queryParameters: joined.isEmpty ? null : {'ids': joined},
+    ).toString();
+  }
 }

@@ -9,7 +9,7 @@ import 'package:tutoring/features/classes/domain/entities/study_class.dart';
 
 /// Destinations inside a class. Screens pass the one they show so the menu
 /// highlights it.
-enum ClassMenuItem { home, notes, quizzes }
+enum ClassMenuItem { home, notes, quizzes, review }
 
 /// Class menu for students. Give it to `AppResponsiveScaffold.menu`; it is a
 /// drawer on mobile and tablet and a sidebar on desktop.
@@ -62,6 +62,18 @@ class StudentClassMenu extends StatelessWidget {
               current: selected,
               target: ClassMenuItem.quizzes,
               path: AppRoutes.tuteeQuizzes(studyClass.id),
+            ),
+      ),
+      AppMenuTile(
+        icon: Icons.replay_outlined,
+        label: '복습',
+        selected: selected == ClassMenuItem.review,
+        onTap:
+            () => _navigate(
+              context,
+              current: selected,
+              target: ClassMenuItem.review,
+              path: AppRoutes.classReview(studyClass.id),
             ),
       ),
     ],

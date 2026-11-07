@@ -278,6 +278,60 @@ class FakeQuizAttemptRepository implements QuizAttemptRepository {
       throw UnimplementedError('${invocation.memberName}');
 }
 
+ReviewItem sampleReview({
+  required String questionId,
+  required String topic,
+  required String prompt,
+  ReviewStatus status = ReviewStatus.needsReview,
+  int wrongCount = 1,
+  DateTime? updatedAt,
+  String userId = 'tutee-1',
+  String classId = 'class-1',
+  String quizId = 'quiz-1',
+}) => ReviewItem(
+  id: ReviewItem.idFor(
+    classId: classId,
+    quizId: quizId,
+    questionId: questionId,
+  ),
+  userId: userId,
+  classId: classId,
+  quizId: quizId,
+  questionId: questionId,
+  noteId: 'note-3',
+  blockId: null,
+  topic: topic,
+  prompt: prompt,
+  lastSelectedOptionIndex: 0,
+  status: status,
+  wrongCount: wrongCount,
+  createdAt: testDate,
+  updatedAt: updatedAt ?? testDate,
+);
+
+/// Three items as in the Figma frame: two pending, one reviewed.
+List<ReviewItem> sampleReviews() => [
+  sampleReview(
+    questionId: 'question-1',
+    topic: 'Dictionary',
+    prompt: '존재하지 않는 key 조회하기',
+    updatedAt: testDate.add(const Duration(hours: 2)),
+  ),
+  sampleReview(
+    questionId: 'question-2',
+    topic: 'List & Tuple',
+    prompt: 'Tuple의 특징 (불변성)',
+    updatedAt: testDate.add(const Duration(hours: 1)),
+  ),
+  sampleReview(
+    questionId: 'question-3',
+    topic: '반복문',
+    prompt: 'for문의 기본 구조 및 range()',
+    status: ReviewStatus.reviewed,
+    updatedAt: testDate.add(const Duration(hours: 3)),
+  ),
+];
+
 /// In-memory review list applying the same upsert rule as Firestore.
 class FakeReviewRepository implements ReviewRepository {
   FakeReviewRepository([List<ReviewItem>? seed])
