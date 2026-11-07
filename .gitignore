@@ -53,3 +53,7 @@ HOW_TO_RUN.md
 # Claude 작업용 메모 (로컬 전용)
 IMPLEMENTATION_GAPS.md
 CLAUDE_PROMPTS.md
+
+# Firestore rules test deps
+firestore_rules_test/node_modules/
+firestore_rules_test/*.log
