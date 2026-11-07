@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -9,6 +7,7 @@ import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
 import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
+import 'package:tutoring/core/widgets/dashed_border.dart';
 import 'package:tutoring/features/auth/domain/entities/user_role.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/classes/domain/entities/study_class.dart';
@@ -827,7 +826,7 @@ class _DiscoverCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    painter: _DashedBorderPainter(color: AppColors.border, radius: 20),
+    painter: const DashedBorderPainter(color: AppColors.border, radius: 20),
     child: Material(
       color: Colors.white.withValues(alpha: .7),
       borderRadius: BorderRadius.circular(20),
@@ -909,42 +908,6 @@ class _DiscoverCard extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Dashed rounded border, which Flutter has no built-in for.
-class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter({required this.color, required this.radius});
-
-  final Color color;
-  final double radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint =
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1;
-    final path =
-        Path()..addRRect(
-          RRect.fromRectAndRadius(
-            (Offset.zero & size).deflate(.5),
-            Radius.circular(radius),
-          ),
-        );
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        final next = math.min(distance + 6, metric.length);
-        canvas.drawPath(metric.extractPath(distance, next), paint);
-        distance = next + 4;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorderPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.radius != radius;
 }
 
 /// 01_Home_Empty: one tall card with the glyph, copy, CTA and the hint line.

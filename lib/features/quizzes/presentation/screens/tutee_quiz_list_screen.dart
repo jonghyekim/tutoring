@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/theme/app_tokens.dart';
 import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
@@ -37,27 +38,34 @@ class TuteeQuizListScreen extends ConsumerWidget {
               ),
       title: Text(studyClass?.title ?? '퀴즈'),
       body: quizzes.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.coral),
-        ),
-        error: (_, _) => _LoadError(
-          onRetry: () => ref.invalidate(publishedQuizzesProvider(classId)),
-        ),
-        data: (items) => attempts.when(
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.coral),
-          ),
-          error: (_, _) => _LoadError(
-            onRetry: () => ref.invalidate(quizAttemptsProvider(user.uid)),
-          ),
-          data: (history) => _QuizList(
-            classId: classId,
-            quizzes: items,
-            attempts: history
-                .where((attempt) => attempt.classId == classId)
-                .toList(growable: false),
-          ),
-        ),
+        loading:
+            () => const Center(
+              child: CircularProgressIndicator(color: AppColors.coral),
+            ),
+        error:
+            (_, _) => _LoadError(
+              onRetry: () => ref.invalidate(publishedQuizzesProvider(classId)),
+            ),
+        data:
+            (items) => attempts.when(
+              loading:
+                  () => const Center(
+                    child: CircularProgressIndicator(color: AppColors.coral),
+                  ),
+              error:
+                  (_, _) => _LoadError(
+                    onRetry:
+                        () => ref.invalidate(quizAttemptsProvider(user.uid)),
+                  ),
+              data:
+                  (history) => _QuizList(
+                    classId: classId,
+                    quizzes: items,
+                    attempts: history
+                        .where((attempt) => attempt.classId == classId)
+                        .toList(growable: false),
+                  ),
+            ),
       ),
     );
   }
@@ -77,25 +85,60 @@ class _QuizList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppPageBody(
     children: [
-      const AppPageHeading(
-        title: '퀴즈',
-        subtitle: '배운 내용을 확인해보세요.',
-      ),
-      const SizedBox(height: 24),
+      const AppPageHeading(title: '퀴즈', subtitle: '배운 내용을 확인해보세요.'),
+      const SizedBox(height: 28),
       if (quizzes.isEmpty)
         const _EmptyState()
-      else
-        for (final quiz in quizzes) ...[
-          _QuizCard(
-            quiz: quiz,
-            latestAttempt: _latestAttempt(quiz),
-            attemptCount: _attemptsFor(quiz).length,
-            onStart: () => context.push(
-              AppRoutes.solveQuiz(classId, quiz.id),
+      else ...[
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                '전체 퀴즈 목록',
+                style: TextStyle(
+                  color: AppColors.homeInk,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
+                ),
+              ),
             ),
+            Text(
+              '총 ${quizzes.length}개',
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(16),
           ),
-          const SizedBox(height: 14),
-        ],
+          child: Column(
+            children: [
+              for (var index = 0; index < quizzes.length; index++) ...[
+                if (index > 0)
+                  const Divider(height: 1, color: AppColors.homeDivider),
+                _QuizRow(
+                  quiz: quizzes[index],
+                  latestAttempt: _latestAttempt(quizzes[index]),
+                  attemptCount: _attemptsFor(quizzes[index]).length,
+                  onStart:
+                      () => context.push(
+                        AppRoutes.solveQuiz(classId, quizzes[index].id),
+                      ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     ],
   );
 
@@ -110,8 +153,11 @@ class _QuizList extends StatelessWidget {
   }
 }
 
-class _QuizCard extends StatelessWidget {
-  const _QuizCard({
+/// One quiz as a list row (Figma 07): icon, title with a status chip,
+/// "n문제 · 상태", and the start / retry button. On mobile the button drops
+/// under the text so neither has to wrap.
+class _QuizRow extends StatelessWidget {
+  const _QuizRow({
     required this.quiz,
     required this.latestAttempt,
     required this.attemptCount,
@@ -131,71 +177,174 @@ class _QuizCard extends StatelessWidget {
     return '최근 점수 ${latest.correctCount}/${latest.totalQuestions} · $attemptCount번 풀었어요';
   }
 
-  Color get _statusColor {
+  bool get _isPerfect {
     final latest = latestAttempt;
-    if (latest == null) return AppColors.textSecondary;
-    return latest.correctCount == latest.totalQuestions
-        ? AppColors.sageDark
-        : AppColors.coralDark;
+    return latest != null && latest.correctCount == latest.totalQuestions;
+  }
+
+  Color get _statusColor {
+    if (latestAttempt == null) return AppColors.textSecondary;
+    return _isPerfect ? AppColors.sageDark : AppColors.coralDark;
   }
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(20),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: AppColors.border),
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                quiz.title,
-                style: const TextStyle(
-                  color: AppColors.homeInk,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (quiz.description.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  quiz.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.textSecondary),
-                ),
-              ],
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 10,
-                children: [
-                  Text('${quiz.questionCount}문제'),
-                  Text(
-                    _statusLabel,
-                    style: TextStyle(
-                      color: _statusColor,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+  Widget build(BuildContext context) {
+    final compact = context.screenType == ScreenType.mobile;
+    final attempted = latestAttempt != null;
+    final icon = Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: attempted ? AppColors.homeSage : AppColors.coralSoft,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(
+        attempted ? Icons.replay : Icons.data_object,
+        size: 18,
+        color: attempted ? AppColors.homeSageDark : AppColors.coralDark,
+      ),
+    );
+    final chip = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: attempted ? AppColors.homeSage : AppColors.coralSoft,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        attempted ? (_isPerfect ? '완료' : '다시 풀기 추천') : '미완료',
+        style: TextStyle(
+          color: attempted ? AppColors.homeSageDark : AppColors.coralDark,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
         ),
-        const SizedBox(width: 16),
-        FilledButton(
-          onPressed: onStart,
-          child: Text(latestAttempt == null ? '시작하기' : '다시 풀기'),
+      ),
+    );
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              quiz.title,
+              style: const TextStyle(
+                color: AppColors.homeInk,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            chip,
+          ],
+        ),
+        if (quiz.description.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            quiz.description,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
+            ),
+          ),
+        ],
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              '${quiz.questionCount}문제',
+              style: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 13,
+              ),
+            ),
+            const Text(
+              '·',
+              style: TextStyle(color: AppColors.textFaint, fontSize: 13),
+            ),
+            Text(
+              _statusLabel,
+              style: TextStyle(
+                color: _statusColor,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
       ],
-    ),
-  );
+    );
+    final buttonStyle = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(
+        Size(compact ? double.infinity : 0, AppLayout.minTouchHeight),
+      ),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 18),
+      ),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      textStyle: const WidgetStatePropertyAll(
+        TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+    );
+    final button =
+        attempted
+            ? OutlinedButton(
+              onPressed: onStart,
+              style: buttonStyle.copyWith(
+                foregroundColor: const WidgetStatePropertyAll(
+                  AppColors.homeInk,
+                ),
+                side: const WidgetStatePropertyAll(
+                  BorderSide(color: AppColors.border),
+                ),
+              ),
+              child: const Text('다시 풀기'),
+            )
+            : FilledButton(
+              onPressed: onStart,
+              style: buttonStyle.copyWith(
+                backgroundColor: const WidgetStatePropertyAll(AppColors.coral),
+                foregroundColor: const WidgetStatePropertyAll(Colors.white),
+              ),
+              child: const Text('시작하기'),
+            );
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child:
+          compact
+              ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      icon,
+                      const SizedBox(width: 14),
+                      Expanded(child: details),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  button,
+                ],
+              )
+              : Row(
+                children: [
+                  icon,
+                  const SizedBox(width: 16),
+                  Expanded(child: details),
+                  const SizedBox(width: 16),
+                  button,
+                ],
+              ),
+    );
+  }
 }
 
 class _EmptyState extends StatelessWidget {

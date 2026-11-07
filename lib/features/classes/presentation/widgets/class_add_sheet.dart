@@ -3,17 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/widgets/app_adaptive_sheet.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/classes/domain/entities/study_class.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 
+/// Create or join a class. Full-width sheet on mobile, inset sheet on
+/// tablet, centered dialog on desktop (see [showAppSheet]).
 Future<void> showClassAddSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showAppSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.34),
     builder: (_) => const _ClassAddSheet(),
   );
 }
@@ -44,99 +43,84 @@ class _ClassAddSheetState extends ConsumerState<_ClassAddSheet> {
   Widget build(BuildContext context) {
     final action = ref.watch(classActionControllerProvider);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: Material(
-        color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: EdgeInsets.only(bottom: keyboard),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 12),
-                Container(
-                  width: 48,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: const Color(0x99DBC1B9),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(36, 8, 20, 17),
-                  child: Row(
-                    children: [
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '클래스 추가',
-                              style: TextStyle(
-                                color: AppColors.textPrimary,
-                                fontSize: 24,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            SizedBox(height: 4),
-                            Text(
-                              '새로운 클래스를 만들거나 기존 클래스에 참여할 수 있어요.',
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ],
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(28, 4, 12, 17),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '클래스 추가',
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: '닫기',
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close, size: 20),
-                      ),
-                    ],
+                        SizedBox(height: 4),
+                        Text(
+                          '새로운 클래스를 만들거나 기존 클래스에 참여할 수 있어요.',
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const Divider(height: 1, color: AppColors.softGray),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(36, 24, 36, 36),
-                  child: Column(
-                    children: [
-                      _ModeSelector(
-                        isCreateMode: _isCreateMode,
-                        onChanged: (value) => setState(() {
+                  IconButton(
+                    tooltip: '닫기',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, size: 20),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, color: AppColors.softGray),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(28, 24, 28, 28),
+              child: Column(
+                children: [
+                  _ModeSelector(
+                    isCreateMode: _isCreateMode,
+                    onChanged:
+                        (value) => setState(() {
                           _isCreateMode = value;
                           _createdClass = null;
                         }),
-                      ),
-                      const SizedBox(height: 24),
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 180),
-                        child: _isCreateMode
-                            ? _CreateForm(
-                                key: const ValueKey('create'),
-                                titleController: _titleController,
-                                descriptionController: _descriptionController,
-                                isLoading: action.isLoading,
-                                createdClass: _createdClass,
-                                onSubmit: _createClass,
-                              )
-                            : _JoinForm(
-                                key: const ValueKey('join'),
-                                codeController: _codeController,
-                                isLoading: action.isLoading,
-                                onSubmit: _joinClass,
-                              ),
-                      ),
-                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 24),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    child:
+                        _isCreateMode
+                            ? _CreateForm(
+                              key: const ValueKey('create'),
+                              titleController: _titleController,
+                              descriptionController: _descriptionController,
+                              isLoading: action.isLoading,
+                              createdClass: _createdClass,
+                              onSubmit: _createClass,
+                            )
+                            : _JoinForm(
+                              key: const ValueKey('join'),
+                              codeController: _codeController,
+                              isLoading: action.isLoading,
+                              onSubmit: _joinClass,
+                            ),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -205,7 +189,9 @@ class _ClassAddSheetState extends ConsumerState<_ClassAddSheet> {
 
   void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -289,9 +275,8 @@ class _ModeButton extends StatelessWidget {
                 label,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: selected
-                      ? AppColors.coralDark
-                      : AppColors.textSecondary,
+                  color:
+                      selected ? AppColors.coralDark : AppColors.textSecondary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -339,15 +324,16 @@ class _CreateForm extends StatelessWidget {
         FilledButton.icon(
           onPressed: isLoading ? null : onSubmit,
           style: _primaryButtonStyle,
-          icon: isLoading
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Icon(Icons.library_add_outlined, size: 19),
+          icon:
+              isLoading
+                  ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                  : const Icon(Icons.library_add_outlined, size: 19),
           label: Text(isLoading ? '만드는 중...' : '클래스 만들기'),
         ),
         if (createdClass != null) ...[
@@ -391,15 +377,16 @@ class _JoinForm extends StatelessWidget {
         FilledButton.icon(
           onPressed: isLoading ? null : onSubmit,
           style: _primaryButtonStyle,
-          icon: isLoading
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Icon(Icons.arrow_forward, size: 19),
+          icon:
+              isLoading
+                  ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                  : const Icon(Icons.arrow_forward, size: 19),
           label: Text(isLoading ? '참여하는 중...' : '이 클래스에 참여하기'),
         ),
       ],
@@ -440,7 +427,7 @@ class _SheetField extends StatelessWidget {
           decoration: InputDecoration(
             hintText: hint,
             filled: true,
-            fillColor: AppColors.background,
+            fillColor: Colors.white,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 14,

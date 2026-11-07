@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tutoring/features/auth/domain/entities/user_role.dart';
 import 'package:tutoring/features/classes/presentation/screens/class_home_screen.dart';
@@ -8,6 +9,12 @@ import 'package:tutoring/features/notes/presentation/screens/note_reader_screen.
 import 'package:tutoring/features/notes/presentation/screens/tutor_notes_screen.dart';
 import 'package:tutoring/features/quizzes/presentation/screens/tutee_quiz_list_screen.dart';
 import 'package:tutoring/features/quizzes/presentation/screens/tutor_quiz_list_screen.dart';
+import 'package:tutoring/features/auth/presentation/screens/login_screen.dart';
+import 'package:tutoring/features/auth/presentation/screens/onboarding_screen.dart';
+import 'package:tutoring/features/auth/presentation/screens/role_selection_screen.dart';
+import 'package:tutoring/features/notes/presentation/screens/tutor_note_editor_screen.dart';
+import 'package:tutoring/features/quizzes/presentation/screens/quiz_solve_screen.dart';
+import 'package:tutoring/features/quizzes/presentation/screens/tutor_quiz_editor_screen.dart';
 
 import 'helpers/fake_repositories.dart';
 import 'helpers/screen_sizes.dart';
@@ -120,4 +127,54 @@ void main() {
     ),
     sizes: sizes,
   );
+
+  testAtScreenSizes(
+    'quiz solve',
+    () => buildSignedInApp(
+      home: const QuizSolveScreen(classId: 'class-1', quizId: 'quiz-1'),
+      user: tuteeUser,
+    ),
+    sizes: sizes,
+  );
+
+  testAtScreenSizes(
+    'tutor note editor (new note)',
+    () => buildSignedInApp(
+      home: const TutorNoteEditorScreen(classId: 'class-1'),
+      user: tutorUser,
+      role: UserRole.tutor,
+    ),
+    sizes: sizes,
+    verify: (tester, size) async {
+      expect(find.text('초안 저장'), findsOneWidget);
+      expect(find.text('게시하기'), findsOneWidget);
+    },
+  );
+
+  testAtScreenSizes(
+    'tutor quiz editor (new quiz)',
+    () => buildSignedInApp(
+      home: const TutorQuizEditorScreen(classId: 'class-1'),
+      user: tutorUser,
+      role: UserRole.tutor,
+    ),
+    sizes: sizes,
+    verify: (tester, size) async {
+      expect(find.text('문제 추가'), findsOneWidget);
+      expect(find.text('게시하기'), findsOneWidget);
+    },
+  );
+
+  for (final entry
+      in <String, Widget Function()>{
+        'onboarding': () => const OnboardingScreen(),
+        'login': () => const LoginScreen(),
+        'role selection': () => const RoleSelectionScreen(),
+      }.entries) {
+    testAtScreenSizes(
+      'auth · ${entry.key}',
+      () => buildSignedInApp(home: entry.value(), user: tuteeUser),
+      sizes: sizes,
+    );
+  }
 }
