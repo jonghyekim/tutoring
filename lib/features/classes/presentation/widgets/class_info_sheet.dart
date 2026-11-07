@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
 import 'package:tutoring/core/widgets/app_adaptive_sheet.dart';
@@ -79,6 +80,14 @@ class ClassInfoSheet extends StatelessWidget {
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1,
               ),
+            ),
+            IconButton(
+              tooltip: '참여 코드 공유',
+              onPressed:
+                  () => Share.share(
+                    '${studyClass.title} 클래스에 참여해요!\n참여 코드: ${studyClass.inviteCode}',
+                  ),
+              icon: const Icon(Icons.ios_share, size: 18),
             ),
             IconButton(
               tooltip: '참여 코드 복사',

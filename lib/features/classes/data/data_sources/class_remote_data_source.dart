@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:tutoring/core/firebase/firebase_paths.dart';
+import 'package:tutoring/features/classes/data/dtos/class_member_dto.dart';
 import 'package:tutoring/features/classes/data/dtos/study_class_dto.dart';
 
 class ClassRemoteDataSource {
@@ -29,6 +30,17 @@ class ClassRemoteDataSource {
               .toList(growable: false),
         );
   }
+
+  Stream<List<ClassMemberDto>> watchMembers(String classId) => _classes
+      .doc(classId)
+      .collection(FirebasePaths.members)
+      .orderBy('joinedAt')
+      .snapshots()
+      .map(
+        (snapshot) => snapshot.docs
+            .map(ClassMemberDto.fromFirestore)
+            .toList(growable: false),
+      );
 
   Stream<StudyClassDto?> watchClass(String classId) {
     return _classes.doc(classId).snapshots().map(
@@ -64,6 +76,7 @@ class ClassRemoteDataSource {
     batch.set(reference.collection(FirebasePaths.members).doc(userId), {
       'uid': userId,
       'role': 'tutor',
+      'name': dto.tutorName,
       'joinedAt': FieldValue.serverTimestamp(),
     });
     batch.set(
@@ -76,6 +89,7 @@ class ClassRemoteDataSource {
 
   Future<StudyClassDto> joinClass({
     required String userId,
+    required String userName,
     required String inviteCode,
   }) async {
     final normalized = inviteCode.trim().toUpperCase();
@@ -99,6 +113,7 @@ class ClassRemoteDataSource {
       transaction.set(memberReference, {
         'uid': userId,
         'role': 'tutee',
+        'name': userName.trim(),
         'joinedAt': FieldValue.serverTimestamp(),
       });
       transaction.set(

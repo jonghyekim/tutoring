@@ -68,7 +68,7 @@ class StudentClassMenu extends ConsumerWidget {
             );
 
     return _MenuFrame(
-      header: _StudentHeader(studyClass: studyClass),
+      header: _ClassHeader(studyClass: studyClass),
       items: [
         AppMenuTile(
           icon: Icons.home_outlined,
@@ -140,8 +140,10 @@ class StudentClassMenu extends ConsumerWidget {
   }
 }
 
-/// Class menu for the tutor who owns the class.
-class TutorClassMenu extends StatelessWidget {
+/// Class menu for the tutor who owns the class: quick "새 노트 작성", home,
+/// notes and quizzes with counts, class info and "나가기" (back to my
+/// classes). Review has no tutor meaning yet, so it is not listed.
+class TutorClassMenu extends ConsumerWidget {
   const TutorClassMenu({
     super.key,
     required this.studyClass,
@@ -152,62 +154,122 @@ class TutorClassMenu extends StatelessWidget {
   final ClassMenuItem selected;
 
   @override
-  Widget build(BuildContext context) => _MenuFrame(
-    title: studyClass.title,
-    items: [
-      AppMenuTile(
-        icon: Icons.home_outlined,
-        label: '홈',
-        selected: selected == ClassMenuItem.home,
-        onTap:
-            () => _navigate(
-              context,
-              current: selected,
-              target: ClassMenuItem.home,
-              path: AppRoutes.classDetail(studyClass.id),
-            ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final classId = studyClass.id;
+    final noteCount = ref.watch(allNotesProvider(classId)).asData?.value.length;
+    final quizCount =
+        ref.watch(allQuizzesProvider(classId)).asData?.value.length;
+    return _MenuFrame(
+      header: _ClassHeader(studyClass: studyClass),
+      cta: _MenuCta(
+        icon: Icons.edit_note,
+        label: '새 노트 작성',
+        onTap: () {
+          AppResponsiveScaffold.closeMenu(context);
+          context.push(AppRoutes.newTutorNote(classId));
+        },
       ),
-      AppMenuTile(
-        icon: Icons.article_outlined,
-        label: '노트',
-        selected: selected == ClassMenuItem.notes,
-        onTap:
-            () => _navigate(
-              context,
-              current: selected,
-              target: ClassMenuItem.notes,
-              path: AppRoutes.tutorNotes(studyClass.id),
+      items: [
+        AppMenuTile(
+          icon: Icons.home_outlined,
+          label: '홈',
+          selected: selected == ClassMenuItem.home,
+          onTap:
+              () => _navigate(
+                context,
+                current: selected,
+                target: ClassMenuItem.home,
+                path: AppRoutes.classDetail(classId),
+              ),
+        ),
+        AppMenuTile(
+          icon: Icons.article_outlined,
+          label: '노트',
+          selected: selected == ClassMenuItem.notes,
+          trailing: noteCount == null ? null : AppMenuBadge('$noteCount'),
+          onTap:
+              () => _navigate(
+                context,
+                current: selected,
+                target: ClassMenuItem.notes,
+                path: AppRoutes.tutorNotes(classId),
+              ),
+        ),
+        AppMenuTile(
+          icon: Icons.quiz_outlined,
+          label: '퀴즈',
+          selected: selected == ClassMenuItem.quizzes,
+          trailing: quizCount == null ? null : AppMenuBadge('$quizCount'),
+          onTap:
+              () => _navigate(
+                context,
+                current: selected,
+                target: ClassMenuItem.quizzes,
+                path: AppRoutes.tutorQuizzes(classId),
+              ),
+        ),
+      ],
+      footer: [
+        AppMenuTile(
+          icon: Icons.info_outline,
+          label: '클래스 정보',
+          onTap: () => showClassInfoSheet(context, studyClass),
+        ),
+        AppMenuTile(
+          icon: Icons.logout,
+          label: '나가기',
+          onTap: () => context.go(AppRoutes.home),
+        ),
+      ],
+    );
+  }
+}
+
+/// Soft coral quick-action button under the drawer header (Figma 04).
+class _MenuCta extends StatelessWidget {
+  const _MenuCta({required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.noteMemo,
+    shape: RoundedRectangleBorder(
+      side: const BorderSide(color: AppColors.border),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onTap,
+      hoverColor: AppColors.coralSoft,
+      mouseCursor: SystemMouseCursors.click,
+      child: SizedBox(
+        height: AppLayout.minTouchHeight,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 16, color: AppColors.homeBrown),
+            const SizedBox(width: AppSpacing.xs),
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.homeBrown,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
             ),
+          ],
+        ),
       ),
-      AppMenuTile(
-        icon: Icons.quiz_outlined,
-        label: '퀴즈',
-        selected: selected == ClassMenuItem.quizzes,
-        onTap:
-            () => _navigate(
-              context,
-              current: selected,
-              target: ClassMenuItem.quizzes,
-              path: AppRoutes.tutorQuizzes(studyClass.id),
-            ),
-      ),
-      AppMenuTile(
-        icon: Icons.people_outline,
-        label: '참여자',
-        subtitle: '준비 중',
-        onTap:
-            () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('참여자 관리는 아직 준비 중이에요.')),
-            ),
-      ),
-    ],
-    footer: const [_BackToClassesButton()],
+    ),
   );
 }
 
 /// Book-cover thumbnail, class title, tutor line (Figma 04 drawer header).
-class _StudentHeader extends StatelessWidget {
-  const _StudentHeader({required this.studyClass});
+class _ClassHeader extends StatelessWidget {
+  const _ClassHeader({required this.studyClass});
 
   final StudyClass studyClass;
 
@@ -328,36 +390,26 @@ class _StudentHeader extends StatelessWidget {
   );
 }
 
-/// Shared frame: header (custom widget or plain title) with a close chevron
-/// in drawer mode, the entries, then the footer pinned to the bottom.
+/// Shared frame: header with a close chevron in drawer mode, an optional
+/// quick action, the entries, then the footer pinned to the bottom.
 class _MenuFrame extends StatelessWidget {
   const _MenuFrame({
     required this.items,
     required this.footer,
-    this.header,
-    this.title,
+    required this.header,
+    this.cta,
   });
 
-  final Widget? header;
-  final String? title;
+  final Widget header;
+
+  /// Optional quick action shown under the header.
+  final Widget? cta;
   final List<Widget> items;
   final List<Widget> footer;
 
   @override
   Widget build(BuildContext context) {
     final isDrawer = AppResponsiveScaffold.isMenuDrawer(context);
-    final headline =
-        header ??
-        Text(
-          title ?? '',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: AppColors.homeInk,
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-          ),
-        );
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -367,7 +419,7 @@ class _MenuFrame extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: headline),
+                Expanded(child: header),
                 if (isDrawer)
                   IconButton(
                     tooltip: '메뉴 닫기',
@@ -376,6 +428,7 @@ class _MenuFrame extends StatelessWidget {
                   ),
               ],
             ),
+            if (cta != null) ...[const SizedBox(height: AppSpacing.md), cta!],
             const SizedBox(height: AppSpacing.md),
             const Divider(height: 1, color: AppColors.border),
             const SizedBox(height: AppSpacing.sm),

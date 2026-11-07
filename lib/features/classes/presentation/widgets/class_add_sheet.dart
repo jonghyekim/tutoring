@@ -181,9 +181,19 @@ class _ClassAddSheetState extends ConsumerState<_ClassAddSheet> {
       _showError('다시 로그인해 주세요.');
       return;
     }
+    final profileName =
+        ref.read(userProfileProvider(user.uid)).asData?.value?.name.trim() ??
+        '';
     final joined = await ref
         .read(classActionControllerProvider.notifier)
-        .joinClass(userId: user.uid, inviteCode: code);
+        .joinClass(
+          userId: user.uid,
+          userName:
+              profileName.isNotEmpty
+                  ? profileName
+                  : user.email?.split('@').first ?? '학생',
+          inviteCode: code,
+        );
     if (!mounted) return;
     if (joined == null) {
       _showError('참여 코드를 확인해 주세요.');

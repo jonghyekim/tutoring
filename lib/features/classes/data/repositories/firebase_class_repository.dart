@@ -1,4 +1,5 @@
 import 'package:tutoring/features/classes/data/data_sources/class_remote_data_source.dart';
+import 'package:tutoring/features/classes/domain/entities/class_member.dart';
 import 'package:tutoring/features/classes/domain/entities/study_class.dart';
 import 'package:tutoring/features/classes/domain/repositories/class_repository.dart';
 
@@ -22,6 +23,15 @@ class FirebaseClassRepository implements ClassRepository {
       .map((item) => item?.toDomain());
 
   @override
+  Stream<List<ClassMember>> watchMembers(String classId) => _remoteDataSource
+      .watchMembers(classId)
+      .map(
+        (items) => items
+            .map((item) => item.toDomain())
+            .toList(growable: false),
+      );
+
+  @override
   Future<StudyClass> createClass({
     required String userId,
     required String tutorName,
@@ -37,9 +47,11 @@ class FirebaseClassRepository implements ClassRepository {
   @override
   Future<StudyClass> joinClass({
     required String userId,
+    required String userName,
     required String inviteCode,
   }) async => (await _remoteDataSource.joinClass(
     userId: userId,
+    userName: userName,
     inviteCode: inviteCode,
   )).toDomain();
 }

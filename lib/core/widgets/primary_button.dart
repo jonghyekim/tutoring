@@ -10,6 +10,7 @@ class PrimaryButton extends StatelessWidget {
     this.height = 54,
     this.isLoading = false,
     this.icon,
+    this.iconLeading = false,
   });
 
   final String label;
@@ -17,8 +18,10 @@ class PrimaryButton extends StatelessWidget {
   final double height;
   final bool isLoading;
 
-  /// Optional trailing icon, e.g. an arrow on "다음 문제".
+  /// Optional icon, trailing by default (an arrow on "다음 문제") or leading
+  /// when [iconLeading] is true (a plus on "새 노트 작성").
   final IconData? icon;
+  final bool iconLeading;
 
   @override
   Widget build(BuildContext context) {
@@ -54,9 +57,15 @@ class PrimaryButton extends StatelessWidget {
                   : Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (iconLeading) ...[
+                          Icon(icon, size: 18),
+                          const SizedBox(width: 8),
+                        ],
                         Text(label),
-                        const SizedBox(width: 8),
-                        Icon(icon, size: 18),
+                        if (!iconLeading) ...[
+                          const SizedBox(width: 8),
+                          Icon(icon, size: 18),
+                        ],
                       ],
                     ),
         ),

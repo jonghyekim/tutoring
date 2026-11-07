@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tutoring/features/classes/data/class_data_providers.dart';
+import 'package:tutoring/features/classes/domain/entities/class_member.dart';
 import 'package:tutoring/features/classes/domain/entities/study_class.dart';
 
 export 'package:tutoring/features/classes/data/class_data_providers.dart'
@@ -17,6 +18,13 @@ final studyClassProvider = StreamProvider.family<StudyClass?, String>((
   classId,
 ) {
   return ref.watch(classRepositoryProvider).watchClass(classId);
+});
+
+final classMembersProvider = StreamProvider.family<List<ClassMember>, String>((
+  ref,
+  classId,
+) {
+  return ref.watch(classRepositoryProvider).watchMembers(classId);
 });
 
 final classActionControllerProvider =
@@ -47,6 +55,7 @@ class ClassActionController extends AsyncNotifier<void> {
 
   Future<StudyClass?> joinClass({
     required String userId,
+    required String userName,
     required String inviteCode,
   }) async {
     state = const AsyncLoading();
@@ -54,6 +63,7 @@ class ClassActionController extends AsyncNotifier<void> {
     state = await AsyncValue.guard(() async {
       joined = await ref.read(classRepositoryProvider).joinClass(
         userId: userId,
+        userName: userName,
         inviteCode: inviteCode,
       );
     });

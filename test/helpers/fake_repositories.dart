@@ -28,6 +28,7 @@ import 'package:tutoring/features/reviews/domain/entities/review_item.dart';
 import 'package:tutoring/features/reviews/domain/entities/review_status.dart';
 import 'package:tutoring/features/reviews/domain/repositories/review_repository.dart';
 import 'package:tutoring/features/reviews/presentation/controllers/review_providers.dart';
+import 'package:tutoring/features/classes/domain/entities/class_member.dart';
 
 /// In-memory repositories for screen tests. Only the read paths the screens
 /// use are implemented; anything else throws through [noSuchMethod].
@@ -168,10 +169,29 @@ class FakeAuthRepository implements AuthRepository {
       throw UnimplementedError('${invocation.memberName}');
 }
 
+ClassMember sampleMember({
+  required String uid,
+  required String name,
+  UserRole role = UserRole.tutee,
+}) => ClassMember(uid: uid, role: role, name: name, joinedAt: testDate);
+
+/// Tutor plus two students.
+List<ClassMember> sampleMembers() => [
+  sampleMember(uid: tutorUser.uid, name: '김튜터', role: UserRole.tutor),
+  sampleMember(uid: tuteeUser.uid, name: '이튜티'),
+  sampleMember(uid: 'tutee-2', name: '박학생'),
+];
+
 class FakeClassRepository implements ClassRepository {
-  FakeClassRepository(this.classes);
+  FakeClassRepository(this.classes, {List<ClassMember>? members})
+    : members = members ?? sampleMembers();
 
   final List<StudyClass> classes;
+  final List<ClassMember> members;
+
+  @override
+  Stream<List<ClassMember>> watchMembers(String classId) =>
+      Stream.value(members);
 
   @override
   Stream<List<StudyClass>> watchMyClasses(String userId) =>
@@ -428,6 +448,7 @@ Widget buildSignedInApp({
   required AuthUser user,
   UserRole role = UserRole.tutee,
   List<StudyClass>? classes,
+  List<ClassMember>? members,
   List<StudyNote>? notes,
   List<StudyQuiz>? quizzes,
   List<QuizQuestion>? questions,
@@ -439,7 +460,7 @@ Widget buildSignedInApp({
       FakeAuthRepository(user: user, profile: profileFor(user, role)),
     ),
     classRepositoryProvider.overrideWithValue(
-      FakeClassRepository(classes ?? [sampleClass()]),
+      FakeClassRepository(classes ?? [sampleClass()], members: members),
     ),
     noteRepositoryProvider.overrideWithValue(
       FakeNoteRepository(

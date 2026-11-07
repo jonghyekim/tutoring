@@ -134,6 +134,13 @@ service cloud.firestore {
       }
     }
 
+    // Collection group query behind the tutor dashboard
+    // (`collectionGroup('quizAttempts').where('classId', ==)`). Rules for a
+    // collection group must use the recursive wildcard.
+    match /{path=**}/quizAttempts/{attemptId} {
+      allow read: if isSignedIn() && isClassTutor(resource.data.classId);
+    }
+
     match /classes/{classId} {
       allow read: if isSignedIn();
       allow create: if isSignedIn() &&
@@ -155,6 +162,8 @@ service cloud.firestore {
         allow create: if isOwner(uid) &&
           request.resource.data.uid == uid &&
           request.resource.data.role in ['tutor', 'tutee'] &&
+          (!('name' in request.resource.data) ||
+            request.resource.data.name is string) &&
           existsAfter(/databases/$(database)/documents/classes/$(classId));
         allow update, delete: if isOwner(uid) ||
           get(/databases/$(database)/documents/classes/$(classId)).data.tutorId ==
