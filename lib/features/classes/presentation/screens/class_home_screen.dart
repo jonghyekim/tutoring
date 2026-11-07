@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/auth/domain/entities/user_role.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/classes/domain/entities/study_class.dart';
@@ -39,7 +40,13 @@ class ClassHomeScreen extends ConsumerWidget {
       ),
       error: (_, _) => Scaffold(
         backgroundColor: AppColors.background,
-        appBar: AppBar(backgroundColor: AppColors.background),
+        appBar: AppTopBar(
+          leading: IconButton(
+            tooltip: '내 클래스 목록',
+            onPressed: () => context.go(AppRoutes.home),
+            icon: const Icon(Icons.arrow_back),
+          ),
+        ),
         body: Center(
           child: FilledButton(
             onPressed: () => ref.invalidate(studyClassProvider(classId)),
@@ -70,102 +77,64 @@ class _ClassHomeContent extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       drawer: _ClassDrawer(studyClass: studyClass),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 72),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 960),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _ClassAppBar(title: studyClass.title),
-                  const SizedBox(height: 16),
-                  _ClassIntro(studyClass: studyClass),
-                  const SizedBox(height: 30),
-                  _LearningHero(studyClass: studyClass, notes: notes),
-                  const SizedBox(height: 30),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final compact = constraints.maxWidth < 720;
-                      final recentNotes = _RecentNotes(
-                        classId: studyClass.id,
-                        notes: notes,
-                      );
-                      final tasks = _ActivityTasks(classId: studyClass.id);
-                      if (compact) {
-                        return Column(
-                          children: [
-                            recentNotes,
-                            const SizedBox(height: 24),
-                            tasks,
-                          ],
-                        );
-                      }
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 7, child: recentNotes),
-                          const SizedBox(width: 24),
-                          Expanded(flex: 5, child: tasks),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 96),
-                  const Text(
-                    'StudyTogether · 조용하고 차분한 학술 서재 환경',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+      appBar: AppTopBar(
+        leading: Builder(
+          builder: (context) => IconButton(
+            tooltip: '클래스 메뉴',
+            onPressed: () => Scaffold.of(context).openDrawer(),
+            icon: SvgPicture.asset('$_classAssetRoot/menu.svg', width: 18),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ClassAppBar extends StatelessWidget {
-  const _ClassAppBar({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 52,
-      child: Row(
-        children: [
-          Builder(
-            builder: (context) => IconButton(
-              tooltip: '클래스 메뉴',
-              onPressed: () => Scaffold.of(context).openDrawer(),
-              icon: SvgPicture.asset('$_classAssetRoot/menu.svg', width: 18),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppColors.homeInk,
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
+        title: Text(studyClass.title),
+        actions: [
           IconButton(
             tooltip: '더보기',
             onPressed: () => _message(context, '클래스 설정은 다음 단계에서 연결할게요.'),
             icon: SvgPicture.asset('$_classAssetRoot/more.svg', height: 17),
+          ),
+        ],
+      ),
+      body: AppPageBody(
+        children: [
+          _ClassIntro(studyClass: studyClass),
+          const SizedBox(height: 30),
+          _LearningHero(studyClass: studyClass, notes: notes),
+          const SizedBox(height: 30),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 720;
+              final recentNotes = _RecentNotes(
+                classId: studyClass.id,
+                notes: notes,
+              );
+              final tasks = _ActivityTasks(classId: studyClass.id);
+              if (compact) {
+                return Column(
+                  children: [
+                    recentNotes,
+                    const SizedBox(height: 24),
+                    tasks,
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 7, child: recentNotes),
+                  const SizedBox(width: 24),
+                  Expanded(flex: 5, child: tasks),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 96),
+          const Text(
+            'StudyTogether · 조용하고 차분한 학술 서재 환경',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 11,
+            ),
           ),
         ],
       ),

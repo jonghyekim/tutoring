@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/notes/domain/entities/note_status.dart';
 import 'package:tutoring/features/notes/domain/entities/study_note.dart';
@@ -26,23 +27,13 @@ class TutorNotesScreen extends ConsumerWidget {
     });
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
+      appBar: AppTopBar(
         leading: IconButton(
+          tooltip: '클래스로 돌아가기',
           onPressed: () => context.pop(),
           icon: const Icon(Icons.arrow_back),
         ),
         title: Text(studyClass?.title ?? '노트 관리'),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: action.isLoading
-            ? null
-            : () => context.push(AppRoutes.newTutorNote(classId)),
-        backgroundColor: AppColors.coral,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
-        label: const Text('새 노트'),
       ),
       body: notes.when(
         loading: () => const Center(
@@ -58,6 +49,7 @@ class TutorNotesScreen extends ConsumerWidget {
           classId: classId,
           notes: items,
           actionDisabled: action.isLoading,
+          onCreate: () => context.push(AppRoutes.newTutorNote(classId)),
           onStatus: (note, status) => _changeStatus(context, ref, note, status),
           onDelete: (note) => _delete(context, ref, note),
         ),
@@ -145,70 +137,58 @@ class _NotesBody extends StatelessWidget {
     required this.classId,
     required this.notes,
     required this.actionDisabled,
+    required this.onCreate,
     required this.onStatus,
     required this.onDelete,
   });
   final String classId;
   final List<StudyNote> notes;
   final bool actionDisabled;
+  final VoidCallback onCreate;
   final void Function(StudyNote, NoteStatus) onStatus;
   final ValueChanged<StudyNote> onDelete;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(24, 24, 24, 110),
-    child: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 820),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              '노트',
-              style: TextStyle(
-                color: AppColors.homeInk,
-                fontSize: 30,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              '학습 내용을 작성하고 튜티에게 공유해보세요.',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 26),
-            if (notes.isEmpty)
-              const _EmptyNotes()
-            else
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: AppColors.border),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    for (var index = 0; index < notes.length; index++) ...[
-                      _TutorNoteRow(
-                        note: notes[index],
-                        disabled: actionDisabled,
-                        onEdit: () => context.push(
-                          AppRoutes.editTutorNote(classId, notes[index].id),
-                        ),
-                        onStatus: (status) => onStatus(notes[index], status),
-                        onDelete: () => onDelete(notes[index]),
-                      ),
-                      if (index != notes.length - 1)
-                        const Divider(height: 1, color: AppColors.homeDivider),
-                    ],
-                  ],
-                ),
-              ),
-          ],
+  Widget build(BuildContext context) => AppPageBody(
+    children: [
+      AppPageHeading(
+        title: '노트',
+        subtitle: '학습 내용을 작성하고 튜티에게 공유해보세요.',
+        action: AppHeadingButton(
+          label: '새 노트',
+          onPressed: actionDisabled ? null : onCreate,
         ),
       ),
-    ),
+      const SizedBox(height: 26),
+      if (notes.isEmpty)
+        const _EmptyNotes()
+      else
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var index = 0; index < notes.length; index++) ...[
+                _TutorNoteRow(
+                  note: notes[index],
+                  disabled: actionDisabled,
+                  onEdit: () => context.push(
+                    AppRoutes.editTutorNote(classId, notes[index].id),
+                  ),
+                  onStatus: (status) => onStatus(notes[index], status),
+                  onDelete: () => onDelete(notes[index]),
+                ),
+                if (index != notes.length - 1)
+                  const Divider(height: 1, color: AppColors.homeDivider),
+              ],
+            ],
+          ),
+        ),
+    ],
   );
 }
 

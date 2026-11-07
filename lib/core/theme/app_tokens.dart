@@ -17,6 +17,17 @@ abstract final class AppRadius {
   static const card = 24.0;
 }
 
+/// Shared PC layout for every signed-in screen.
+///
+/// Pages fill the whole window. Top bars, page bodies, and bottom strips share
+/// the same side padding, so buttons and headings line up between screens.
+abstract final class AppLayout {
+  static const horizontalPadding = AppSpacing.xl;
+  static const topBarHeight = 64.0;
+  static const bodyTopPadding = 28.0;
+  static const bodyBottomPadding = 80.0;
+}
+
 @immutable
 class StudyTogetherTokens extends ThemeExtension<StudyTogetherTokens> {
   const StudyTogetherTokens({required this.ctaShadow});

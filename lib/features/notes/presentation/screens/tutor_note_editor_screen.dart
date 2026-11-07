@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/notes/domain/entities/note_block.dart';
@@ -74,9 +75,7 @@ class _TutorNoteEditorScreenState
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
+      appBar: AppTopBar(
         leading: IconButton(
           tooltip: '나가기',
           onPressed: () => _closeEditor(context, editor),
@@ -133,90 +132,81 @@ class _TutorNoteEditorScreenState
                 editor.status == NoteStatus.published ? '게시 취소' : '게시하기',
               ),
             ),
-          const SizedBox(width: 12),
         ],
       ),
       body: editor.isLoading
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.coral),
             )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 28, 20, 100),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _MetadataEditor(
-                        classTitle: studyClass?.title ?? 'StudyTogether',
-                        titleController: _titleController,
-                        summaryController: _summaryController,
-                        weekController: _weekController,
-                        onTitle: controller.setTitle,
-                        onSummary: controller.setSummary,
-                        onWeek: (value) {
-                          final parsed = int.tryParse(value);
-                          if (parsed != null) controller.setWeek(parsed);
-                        },
-                      ),
-                      if (editor.errorMessage != null) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          editor.errorMessage!,
-                          style: const TextStyle(
-                            color: AppColors.coralDark,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 36),
-                      if (editor.blocks.isEmpty)
-                        const _EmptyDocument()
-                      else
-                        for (var index = 0;
-                            index < editor.blocks.length;
-                            index++) ...[
-                          _BlockEditor(
-                            key: ValueKey(editor.blocks[index].id),
-                            block: editor.blocks[index],
-                            quickCheck: editor.quickChecksByBlockId[
-                              editor.blocks[index].id
-                            ],
-                            isFirst: index == 0,
-                            isLast: index == editor.blocks.length - 1,
-                            onContentChanged: (value) => controller
-                                .updateBlockContent(editor.blocks[index].id, value),
-                            onLanguageChanged: (value) => controller
-                                .updateCodeLanguage(editor.blocks[index].id, value),
-                            onTypeChanged: (value) => controller
-                                .updateBlockType(editor.blocks[index].id, value),
-                            onSlashCommand: () =>
-                                _showBlockTypeSheet(context),
-                            onMoveUp: () =>
-                                controller.moveBlock(editor.blocks[index].id, -1),
-                            onMoveDown: () =>
-                                controller.moveBlock(editor.blocks[index].id, 1),
-                            onDelete: () =>
-                                controller.removeBlock(editor.blocks[index].id),
-                            onEditQuiz: editor.blocks[index].type == NoteBlockType.quiz
-                                ? () => _configureQuizBlock(
-                                      context,
-                                      controller,
-                                      editor.blocks[index].id,
-                                      removeOnCancel: false,
-                                    )
-                                : null,
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                      _AddBlockButton(
-                        onPressed: () => _showAddBlockSheet(context, controller),
-                      ),
-                    ],
-                  ),
+          : AppPageBody(
+              bottom: 100,
+              children: [
+                _MetadataEditor(
+                  classTitle: studyClass?.title ?? 'StudyTogether',
+                  titleController: _titleController,
+                  summaryController: _summaryController,
+                  weekController: _weekController,
+                  onTitle: controller.setTitle,
+                  onSummary: controller.setSummary,
+                  onWeek: (value) {
+                    final parsed = int.tryParse(value);
+                    if (parsed != null) controller.setWeek(parsed);
+                  },
                 ),
-              ),
+                if (editor.errorMessage != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    editor.errorMessage!,
+                    style: const TextStyle(
+                      color: AppColors.coralDark,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 36),
+                if (editor.blocks.isEmpty)
+                  const _EmptyDocument()
+                else
+                  for (var index = 0;
+                      index < editor.blocks.length;
+                      index++) ...[
+                    _BlockEditor(
+                      key: ValueKey(editor.blocks[index].id),
+                      block: editor.blocks[index],
+                      quickCheck: editor.quickChecksByBlockId[
+                        editor.blocks[index].id
+                      ],
+                      isFirst: index == 0,
+                      isLast: index == editor.blocks.length - 1,
+                      onContentChanged: (value) => controller
+                          .updateBlockContent(editor.blocks[index].id, value),
+                      onLanguageChanged: (value) => controller
+                          .updateCodeLanguage(editor.blocks[index].id, value),
+                      onTypeChanged: (value) => controller
+                          .updateBlockType(editor.blocks[index].id, value),
+                      onSlashCommand: () =>
+                          _showBlockTypeSheet(context),
+                      onMoveUp: () =>
+                          controller.moveBlock(editor.blocks[index].id, -1),
+                      onMoveDown: () =>
+                          controller.moveBlock(editor.blocks[index].id, 1),
+                      onDelete: () =>
+                          controller.removeBlock(editor.blocks[index].id),
+                      onEditQuiz: editor.blocks[index].type == NoteBlockType.quiz
+                          ? () => _configureQuizBlock(
+                                context,
+                                controller,
+                                editor.blocks[index].id,
+                                removeOnCancel: false,
+                              )
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                _AddBlockButton(
+                  onPressed: () => _showAddBlockSheet(context, controller),
+                ),
+              ],
             ),
     );
   }

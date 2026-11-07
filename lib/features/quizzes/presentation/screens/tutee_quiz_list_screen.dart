@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_attempt.dart';
@@ -25,10 +26,9 @@ class TuteeQuizListScreen extends ConsumerWidget {
     final attempts = ref.watch(quizAttemptsProvider(user.uid));
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
+      appBar: AppTopBar(
         leading: IconButton(
+          tooltip: '클래스로 돌아가기',
           onPressed: () => context.pop(),
           icon: const Icon(Icons.arrow_back),
         ),
@@ -73,45 +73,27 @@ class _QuizList extends StatelessWidget {
   final List<QuizAttempt> attempts;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(24, 28, 24, 80),
-    child: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              '퀴즈',
-              style: TextStyle(
-                color: AppColors.homeInk,
-                fontSize: 30,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              '배운 내용을 확인해보세요.',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 24),
-            if (quizzes.isEmpty)
-              const _EmptyState()
-            else
-              for (final quiz in quizzes) ...[
-                _QuizCard(
-                  quiz: quiz,
-                  latestAttempt: _latestAttempt(quiz),
-                  onStart: () => context.push(
-                    AppRoutes.solveQuiz(classId, quiz.id),
-                  ),
-                ),
-                const SizedBox(height: 14),
-              ],
-          ],
-        ),
+  Widget build(BuildContext context) => AppPageBody(
+    children: [
+      const AppPageHeading(
+        title: '퀴즈',
+        subtitle: '배운 내용을 확인해보세요.',
       ),
-    ),
+      const SizedBox(height: 24),
+      if (quizzes.isEmpty)
+        const _EmptyState()
+      else
+        for (final quiz in quizzes) ...[
+          _QuizCard(
+            quiz: quiz,
+            latestAttempt: _latestAttempt(quiz),
+            onStart: () => context.push(
+              AppRoutes.solveQuiz(classId, quiz.id),
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+    ],
   );
 
   QuizAttempt? _latestAttempt(StudyQuiz quiz) {

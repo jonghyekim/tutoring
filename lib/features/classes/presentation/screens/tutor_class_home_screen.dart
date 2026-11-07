@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
+import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/classes/domain/entities/study_class.dart';
 import 'package:tutoring/features/notes/domain/entities/note_status.dart';
 import 'package:tutoring/features/notes/domain/entities/study_note.dart';
@@ -25,80 +26,38 @@ class TutorClassHomeScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       drawer: _TutorDrawer(studyClass: studyClass),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.xl,
-            AppSpacing.xs,
-            AppSpacing.xl,
-            72,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1040),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _TutorHeader(title: studyClass.title),
-                  const SizedBox(height: AppSpacing.lg),
-                  _ClassIdentity(studyClass: studyClass),
-                  const SizedBox(height: AppSpacing.lg),
-                  _InviteCodeCard(studyClass: studyClass),
-                  const SizedBox(height: AppSpacing.xxl),
-                  notes.when(
-                    loading: () => const Center(
-                      child: CircularProgressIndicator(color: AppColors.coral),
-                    ),
-                    error: (_, _) => _LoadError(
-                      onRetry: () => ref.invalidate(allNotesProvider(studyClass.id)),
-                    ),
-                    data: (items) => _TutorDashboard(
-                      studyClass: studyClass,
-                      notes: items,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TutorHeader extends StatelessWidget {
-  const _TutorHeader({required this.title});
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 52,
-    child: Row(
-      children: [
-        Builder(
+      appBar: AppTopBar(
+        leading: Builder(
           builder: (context) => IconButton(
             tooltip: '클래스 메뉴',
             onPressed: () => Scaffold.of(context).openDrawer(),
             icon: const Icon(Icons.menu),
           ),
         ),
-        Expanded(
-          child: Text(
-            title,
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.homeInk,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
+        title: Text(studyClass.title),
+      ),
+      body: AppPageBody(
+        children: [
+          _ClassIdentity(studyClass: studyClass),
+          const SizedBox(height: AppSpacing.lg),
+          _InviteCodeCard(studyClass: studyClass),
+          const SizedBox(height: AppSpacing.xxl),
+          notes.when(
+            loading: () => const Center(
+              child: CircularProgressIndicator(color: AppColors.coral),
+            ),
+            error: (_, _) => _LoadError(
+              onRetry: () => ref.invalidate(allNotesProvider(studyClass.id)),
+            ),
+            data: (items) => _TutorDashboard(
+              studyClass: studyClass,
+              notes: items,
             ),
           ),
-        ),
-        const SizedBox(width: 48),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 class _ClassIdentity extends StatelessWidget {

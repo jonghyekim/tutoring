@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/theme/app_tokens.dart';
+import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/notes/domain/entities/note_block.dart';
@@ -65,25 +67,13 @@ class NoteReaderScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
+      appBar: AppTopBar(
         leading: IconButton(
           tooltip: '노트 목록으로 돌아가기',
           onPressed: () => context.pop(),
           icon: const Icon(Icons.arrow_back),
         ),
-        title: Text(
-          note.asData?.value?.title ?? '학습 노트',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: AppColors.homeInk,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        centerTitle: true,
+        title: Text(note.asData?.value?.title ?? '학습 노트'),
         actions: [
           IconButton(
             tooltip: bookmark == null ? '북마크 저장' : '북마크 제거',
@@ -232,7 +222,10 @@ class _ReaderModeBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Container(
         color: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppLayout.horizontalPadding,
+          vertical: 8,
+        ),
         child: Center(
           child: SegmentedButton<NoteReaderMode>(
             segments: const [
@@ -271,7 +264,10 @@ class _AnnotationToolbar extends ConsumerWidget {
       color: AppColors.softGray,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppLayout.horizontalPadding,
+          vertical: 8,
+        ),
         child: Row(
           children: [
             _ToolButton(
@@ -443,90 +439,81 @@ class _ReaderDocument extends ConsumerWidget {
               annotation.blockId == null,
         )
         .toList(growable: false);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 28, 24, 80),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '$classTitle · Week ${studyNote.week.toString().padLeft(2, '0')}',
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                studyNote.title,
-                style: const TextStyle(
-                  color: AppColors.homeInk,
-                  fontSize: 32,
-                  height: 1.2,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.8,
-                ),
-              ),
-              if (studyNote.summary.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
-                  studyNote.summary,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 16,
-                    height: 1.7,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 34),
-              if (blocks.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 56),
-                  child: Text(
-                    '이 노트에는 아직 본문이 없어요.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: AppColors.textSecondary),
-                  ),
-                )
-              else
-                for (final block in blocks)
-                  _buildBlock(context, ref, block, displayedAnnotations),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: actionDisabled
-                    ? null
-                    : () => _addMemo(context, ref, null),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.homeBrown,
-                  side: const BorderSide(color: AppColors.border),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: const Icon(Icons.edit_note, size: 20),
-                label: const Text('내 필기 추가'),
-              ),
-              if (noteMemos.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                for (final memo in noteMemos)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _MemoCard(
-                      memo: memo,
-                      onDelete: () => ref
-                          .read(annotationControllerProvider.notifier)
-                          .deleteAnnotation(memo),
-                    ),
-                  ),
-              ],
-            ],
-          ),
+    return AppPageBody(
+      children: [
+      Text(
+        '$classTitle · Week ${studyNote.week.toString().padLeft(2, '0')}',
+        style: const TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
         ),
       ),
+      const SizedBox(height: 8),
+      Text(
+        studyNote.title,
+        style: const TextStyle(
+          color: AppColors.homeInk,
+          fontSize: 32,
+          height: 1.2,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -.8,
+        ),
+      ),
+      if (studyNote.summary.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Text(
+          studyNote.summary,
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 16,
+            height: 1.7,
+          ),
+        ),
+      ],
+      const SizedBox(height: 34),
+      if (blocks.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 56),
+          child: Text(
+            '이 노트에는 아직 본문이 없어요.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
+        )
+      else
+        for (final block in blocks)
+          _buildBlock(context, ref, block, displayedAnnotations),
+      const SizedBox(height: 16),
+      OutlinedButton.icon(
+        onPressed: actionDisabled
+            ? null
+            : () => _addMemo(context, ref, null),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.homeBrown,
+          side: const BorderSide(color: AppColors.border),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        icon: const Icon(Icons.edit_note, size: 20),
+        label: const Text('내 필기 추가'),
+      ),
+      if (noteMemos.isNotEmpty) ...[
+        const SizedBox(height: 18),
+        for (final memo in noteMemos)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _MemoCard(
+              memo: memo,
+              onDelete: () => ref
+                  .read(annotationControllerProvider.notifier)
+                  .deleteAnnotation(memo),
+            ),
+          ),
+      ],
+      ],
     );
   }
 

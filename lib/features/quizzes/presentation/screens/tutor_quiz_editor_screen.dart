@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/notes/domain/entities/note_block.dart';
 import 'package:tutoring/features/notes/domain/entities/note_status.dart';
@@ -111,9 +112,7 @@ class _TutorQuizEditorScreenState
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
+      appBar: AppTopBar(
         leading: IconButton(
           tooltip: '나가기',
           onPressed: () => _close(context, editor),
@@ -140,104 +139,95 @@ class _TutorQuizEditorScreenState
               editor.status == QuizStatus.published ? '게시 취소' : '게시하기',
             ),
           ),
-          const SizedBox(width: 16),
         ],
       ),
       body: editor.isLoading
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.coral),
             )
-          : SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 28, 20, 100),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 800),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      TextField(
-                        controller: _titleController,
-                        onChanged: controller.setTitle,
-                        style: const TextStyle(
-                          fontSize: 30,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.homeInk,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: '퀴즈 제목',
-                          hintText: 'Dictionary Quiz',
-                          border: InputBorder.none,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _descriptionController,
-                        onChanged: controller.setDescription,
-                        maxLines: null,
-                        decoration: const InputDecoration(
-                          labelText: '설명',
-                          hintText: '학습한 내용을 확인해보세요.',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      if (editor.errorMessage != null) ...[
-                        const SizedBox(height: 14),
-                        Text(
-                          editor.errorMessage!,
-                          style: const TextStyle(
-                            color: AppColors.coralDark,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 30),
-                      for (var index = 0;
-                          index < editor.questions.length;
-                          index++) ...[
-                        _QuestionEditor(
-                          key: ValueKey(editor.questions[index].id),
-                          classId: widget.classId,
-                          number: index + 1,
-                          question: editor.questions[index],
-                          canMoveUp: index > 0,
-                          canMoveDown: index < editor.questions.length - 1,
-                          onChanged: controller.updateQuestion,
-                          onDelete: () => controller.removeQuestion(
-                            editor.questions[index].id,
-                          ),
-                          onMoveUp: () => controller.moveQuestion(
-                            editor.questions[index].id,
-                            -1,
-                          ),
-                          onMoveDown: () => controller.moveQuestion(
-                            editor.questions[index].id,
-                            1,
-                          ),
-                          onSelectRelated: () => _selectRelatedContent(
-                            context,
-                            editor.questions[index],
-                            controller.updateQuestion,
-                          ),
-                          onClearRelated: () => controller.updateQuestion(
-                            editor.questions[index].copyWith(
-                              clearRelatedNote: true,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                      ],
-                      OutlinedButton.icon(
-                        onPressed: controller.addQuestion,
-                        icon: const Icon(Icons.add),
-                        label: const Text('문제 추가'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 18),
-                        ),
-                      ),
-                    ],
+          : AppPageBody(
+              bottom: 100,
+              children: [
+                TextField(
+                  controller: _titleController,
+                  onChanged: controller.setTitle,
+                  style: const TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.homeInk,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: '퀴즈 제목',
+                    hintText: 'Dictionary Quiz',
+                    border: InputBorder.none,
                   ),
                 ),
-              ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _descriptionController,
+                  onChanged: controller.setDescription,
+                  maxLines: null,
+                  decoration: const InputDecoration(
+                    labelText: '설명',
+                    hintText: '학습한 내용을 확인해보세요.',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                if (editor.errorMessage != null) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    editor.errorMessage!,
+                    style: const TextStyle(
+                      color: AppColors.coralDark,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 30),
+                for (var index = 0;
+                    index < editor.questions.length;
+                    index++) ...[
+                  _QuestionEditor(
+                    key: ValueKey(editor.questions[index].id),
+                    classId: widget.classId,
+                    number: index + 1,
+                    question: editor.questions[index],
+                    canMoveUp: index > 0,
+                    canMoveDown: index < editor.questions.length - 1,
+                    onChanged: controller.updateQuestion,
+                    onDelete: () => controller.removeQuestion(
+                      editor.questions[index].id,
+                    ),
+                    onMoveUp: () => controller.moveQuestion(
+                      editor.questions[index].id,
+                      -1,
+                    ),
+                    onMoveDown: () => controller.moveQuestion(
+                      editor.questions[index].id,
+                      1,
+                    ),
+                    onSelectRelated: () => _selectRelatedContent(
+                      context,
+                      editor.questions[index],
+                      controller.updateQuestion,
+                    ),
+                    onClearRelated: () => controller.updateQuestion(
+                      editor.questions[index].copyWith(
+                        clearRelatedNote: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
+                OutlinedButton.icon(
+                  onPressed: controller.addQuestion,
+                  icon: const Icon(Icons.add),
+                  label: const Text('문제 추가'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                  ),
+                ),
+              ],
             ),
     );
   }

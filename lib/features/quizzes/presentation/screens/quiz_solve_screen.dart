@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/theme/app_tokens.dart';
+import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_session_controller.dart';
 import 'package:tutoring/features/quizzes/presentation/widgets/quiz_question_card.dart';
@@ -37,10 +39,9 @@ class QuizSolveScreen extends ConsumerWidget {
     final currentTarget = _currentRelatedNote(session);
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
+      appBar: AppTopBar(
         leading: IconButton(
+          tooltip: '나가기',
           onPressed: () => _close(context, session),
           icon: const Icon(Icons.close),
         ),
@@ -146,72 +147,63 @@ class _QuestionPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final question = session.currentQuestion!;
     final isLast = session.currentQuestionIndex == session.questions.length - 1;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 80),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    '${session.currentQuestionIndex + 1} / ${session.questions.length}',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: LinearProgressIndicator(
-                      value: (session.currentQuestionIndex + 1) /
-                          session.questions.length,
-                      minHeight: 7,
-                      color: AppColors.coral,
-                      backgroundColor: AppColors.coralSoft,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 30),
-              Container(
-                padding: const EdgeInsets.all(26),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: AppColors.border),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: QuizQuestionCard(
-                  question: question,
-                  selectedAnswer: session.selectedAnswer,
-                  isAnswerChecked: session.isAnswerChecked,
-                  isSubmitting: session.isSubmitting,
-                  isResultSaved: false,
-                  onSelectAnswer: controller.selectAnswer,
-                  onCheckAnswer: controller.checkAnswer,
-                  onNext: controller.next,
-                  nextLabel: isLast ? '퀴즈 완료' : '다음 문제',
-                  onRelatedNote: onRelatedNote,
-                ),
-              ),
-              if (session.errorMessage != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  session.errorMessage!,
-                  style: const TextStyle(color: AppColors.coralDark),
-                ),
-                TextButton(
-                  onPressed: controller.retrySubmit,
-                  child: const Text('결과 저장 다시 시도'),
-                ),
-              ],
-            ],
+    return AppPageBody(
+      children: [
+      Row(
+        children: [
+          Text(
+            '${session.currentQuestionIndex + 1} / ${session.questions.length}',
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w700,
+            ),
           ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: LinearProgressIndicator(
+              value: (session.currentQuestionIndex + 1) /
+                  session.questions.length,
+              minHeight: 7,
+              color: AppColors.coral,
+              backgroundColor: AppColors.coralSoft,
+              borderRadius: BorderRadius.circular(99),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 30),
+      Container(
+        padding: const EdgeInsets.all(26),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: AppColors.border),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: QuizQuestionCard(
+          question: question,
+          selectedAnswer: session.selectedAnswer,
+          isAnswerChecked: session.isAnswerChecked,
+          isSubmitting: session.isSubmitting,
+          isResultSaved: false,
+          onSelectAnswer: controller.selectAnswer,
+          onCheckAnswer: controller.checkAnswer,
+          onNext: controller.next,
+          nextLabel: isLast ? '퀴즈 완료' : '다음 문제',
+          onRelatedNote: onRelatedNote,
         ),
       ),
+      if (session.errorMessage != null) ...[
+        const SizedBox(height: 12),
+        Text(
+          session.errorMessage!,
+          style: const TextStyle(color: AppColors.coralDark),
+        ),
+        TextButton(
+          onPressed: controller.retrySubmit,
+          child: const Text('결과 저장 다시 시도'),
+        ),
+      ],
+      ],
     );
   }
 }
@@ -232,7 +224,7 @@ class _Completion extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(AppLayout.horizontalPadding),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: Column(

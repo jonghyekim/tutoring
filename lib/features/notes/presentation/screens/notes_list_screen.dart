@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/notes/domain/entities/study_note.dart';
 import 'package:tutoring/features/notes/presentation/controllers/note_providers.dart';
@@ -32,157 +33,122 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
     final notes = ref.watch(publishedNotesProvider(widget.classId));
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
+      appBar: AppTopBar(
         leading: IconButton(
           tooltip: '클래스로 돌아가기',
           onPressed: () => context.pop(),
           icon: const Icon(Icons.arrow_back),
         ),
-        title: Text(
-          studyClass.asData?.value?.title ?? '학습 노트',
-          style: const TextStyle(
-            color: AppColors.homeInk,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        centerTitle: true,
+        title: Text(studyClass.asData?.value?.title ?? '학습 노트'),
       ),
-      body: SafeArea(
-        top: false,
-        child: notes.when(
-          loading: () => const _NotesLoading(),
-          error: (_, _) => _NotesError(
-            onRetry: () => ref.invalidate(publishedNotesProvider(widget.classId)),
-          ),
-          data: (items) {
-            final query = _searchController.text.trim().toLowerCase();
-            final filtered = query.isEmpty
-                ? items
-                : items
-                    .where(
-                      (note) => note.title.toLowerCase().contains(query) ||
-                          note.summary.toLowerCase().contains(query),
-                    )
-                    .toList(growable: false);
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 64),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 780),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        '노트',
-                        style: TextStyle(
-                          color: AppColors.homeInk,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -.7,
+      body: notes.when(
+        loading: () => const _NotesLoading(),
+        error: (_, _) => _NotesError(
+          onRetry: () => ref.invalidate(publishedNotesProvider(widget.classId)),
+        ),
+        data: (items) {
+          final query = _searchController.text.trim().toLowerCase();
+          final filtered = query.isEmpty
+              ? items
+              : items
+                  .where(
+                    (note) => note.title.toLowerCase().contains(query) ||
+                        note.summary.toLowerCase().contains(query),
+                  )
+                  .toList(growable: false);
+          return AppPageBody(
+            children: [
+              const AppPageHeading(
+                title: '노트',
+                subtitle: '튜터가 공유한 학습 내용을 확인해보세요.',
+              ),
+              const SizedBox(height: 22),
+              TextField(
+                controller: _searchController,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: '노트 제목이나 내용을 검색해보세요.',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: '검색 지우기',
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {});
+                          },
+                          icon: const Icon(Icons.close, size: 18),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        '튜터가 공유한 학습 내용을 확인해보세요.',
-                        style: TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 14,
-                        ),
-                      ),
-                      const SizedBox(height: 22),
-                      TextField(
-                        controller: _searchController,
-                        onChanged: (_) => setState(() {}),
-                        decoration: InputDecoration(
-                          hintText: '노트 제목이나 내용을 검색해보세요.',
-                          prefixIcon: const Icon(Icons.search, size: 20),
-                          suffixIcon: _searchController.text.isEmpty
-                              ? null
-                              : IconButton(
-                                  tooltip: '검색 지우기',
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    setState(() {});
-                                  },
-                                  icon: const Icon(Icons.close, size: 18),
-                                ),
-                          filled: true,
-                          fillColor: Colors.white,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: AppColors.border),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(color: AppColors.border),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      if (items.isEmpty)
-                        _NotesEmptyState(
-                          classId: widget.classId,
-                          showSeedAction: kDebugMode,
-                        )
-                      else ...[
-                        _ContinueCard(
-                          note: items.first,
-                          onPressed: () => context.push(
-                            AppRoutes.noteReader(
-                              widget.classId,
-                              items.first.id,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 34),
-                        Row(
-                          children: [
-                            const Text(
-                              '전체 노트',
-                              style: TextStyle(
-                                color: AppColors.homeInk,
-                                fontSize: 21,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(width: 9),
-                            Text(
-                              '${filtered.length}개',
-                              style: const TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        if (filtered.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 40),
-                            child: Text(
-                              '검색 결과가 없어요.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: AppColors.textSecondary),
-                            ),
-                          )
-                        else
-                          _NotesCard(
-                            notes: filtered,
-                            onOpen: (noteId) => context.push(
-                              AppRoutes.noteReader(widget.classId, noteId),
-                            ),
-                          ),
-                      ],
-                    ],
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.border),
                   ),
                 ),
               ),
-            );
-          },
-        ),
+              const SizedBox(height: 28),
+              if (items.isEmpty)
+                _NotesEmptyState(
+                  classId: widget.classId,
+                  showSeedAction: kDebugMode,
+                )
+              else ...[
+                _ContinueCard(
+                  note: items.first,
+                  onPressed: () => context.push(
+                    AppRoutes.noteReader(
+                      widget.classId,
+                      items.first.id,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 34),
+                Row(
+                  children: [
+                    const Text(
+                      '전체 노트',
+                      style: TextStyle(
+                        color: AppColors.homeInk,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    Text(
+                      '${filtered.length}개',
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                if (filtered.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 40),
+                    child: Text(
+                      '검색 결과가 없어요.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                  )
+                else
+                  _NotesCard(
+                    notes: filtered,
+                    onOpen: (noteId) => context.push(
+                      AppRoutes.noteReader(widget.classId, noteId),
+                    ),
+                  ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }

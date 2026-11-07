@@ -4,6 +4,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/theme/app_tokens.dart';
+import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/classes/domain/entities/study_class.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
@@ -31,66 +33,49 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
+      appBar: _HomeHeader(
+        onBellPressed: () => _showMessage(context, '새 알림이 없어요.'),
+        onSearchPressed: () => _showSearchDialog(context),
+      ),
+      body: RefreshIndicator(
+        color: AppColors.coral,
+        onRefresh: () async {
+          ref.invalidate(myClassesProvider(userId));
+          await ref.read(myClassesProvider(userId).future);
+        },
+        child: AppPageBody(
+          physics: const AlwaysScrollableScrollPhysics(),
+          bottom: 40,
           children: [
-            _HomeHeader(
-              onBellPressed: () => _showMessage(context, '새 알림이 없어요.'),
-              onSearchPressed: () => _showSearchDialog(context),
+            _Greeting(displayName: displayName),
+            const SizedBox(height: 26),
+            const _FocusSummaryCard(),
+            const SizedBox(height: 42),
+            _ClassSectionHeader(
+              classCount: classes.asData?.value.length ?? 0,
+              onAddPressed: () => showClassAddSheet(context),
             ),
-            Expanded(
-              child: RefreshIndicator(
-                color: AppColors.coral,
-                onRefresh: () async {
-                  ref.invalidate(myClassesProvider(userId));
-                  await ref.read(myClassesProvider(userId).future);
-                },
-                child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(24, 34, 24, 40),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1024),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _Greeting(displayName: displayName),
-                          const SizedBox(height: 26),
-                          const _FocusSummaryCard(),
-                          const SizedBox(height: 42),
-                          _ClassSectionHeader(
-                            classCount: classes.asData?.value.length ?? 0,
-                            onAddPressed: () => showClassAddSheet(context),
-                          ),
-                          const SizedBox(height: 18),
-                          classes.when(
-                            loading: () => const SizedBox(
-                              height: 320,
-                              child: Center(
-                                child: CircularProgressIndicator(
-                                  color: AppColors.coral,
-                                ),
-                              ),
-                            ),
-                            error: (error, _) => _LoadError(
-                              onRetry: () => ref.invalidate(
-                                myClassesProvider(userId),
-                              ),
-                            ),
-                            data: (items) => items.isEmpty
-                                ? _EmptyClassState(
-                                    onAddPressed: () =>
-                                        showClassAddSheet(context),
-                                  )
-                                : _ClassGrid(classes: items),
-                          ),
-                        ],
-                      ),
-                    ),
+            const SizedBox(height: 18),
+            classes.when(
+              loading: () => const SizedBox(
+                height: 320,
+                child: Center(
+                  child: CircularProgressIndicator(
+                    color: AppColors.coral,
                   ),
                 ),
               ),
+              error: (error, _) => _LoadError(
+                onRetry: () => ref.invalidate(
+                  myClassesProvider(userId),
+                ),
+              ),
+              data: (items) => items.isEmpty
+                  ? _EmptyClassState(
+                      onAddPressed: () =>
+                          showClassAddSheet(context),
+                    )
+                  : _ClassGrid(classes: items),
             ),
           ],
         ),
@@ -106,7 +91,7 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _HomeHeader extends ConsumerWidget {
+class _HomeHeader extends ConsumerWidget implements PreferredSizeWidget {
   const _HomeHeader({
     required this.onBellPressed,
     required this.onSearchPressed,
@@ -116,102 +101,83 @@ class _HomeHeader extends ConsumerWidget {
   final VoidCallback onSearchPressed;
 
   @override
+  Size get preferredSize => const Size.fromHeight(AppLayout.topBarHeight);
+
+  @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final compact = MediaQuery.sizeOf(context).width < 430;
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        border: Border(bottom: BorderSide(color: AppColors.homeDivider)),
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1024),
-          child: SizedBox(
-            height: 72,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
-                children: [
-                  Text(
-                    'StudyTogether',
-                    style: TextStyle(
-                      color: AppColors.homeInk,
-                      fontSize: compact ? 18 : 20,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
-                    ),
-                  ),
-                  if (!compact) ...[
-                    const SizedBox(width: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.homeCream,
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: const Text(
-                        '아카이브',
-                        style: TextStyle(
-                          color: AppColors.homeBrown,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                  const Spacer(),
-                  if (MediaQuery.sizeOf(context).width >= 680) ...[
-                    const Text(
-                      '내 클래스',
-                      style: TextStyle(
-                        color: AppColors.homeInk,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const Spacer(),
-                  ],
-                  _AssetIconButton(
-                    asset: '$_assetRoot/bell.svg',
-                    tooltip: '알림',
-                    onPressed: onBellPressed,
-                  ),
-                  _AssetIconButton(
-                    asset: '$_assetRoot/search.svg',
-                    tooltip: '검색',
-                    onPressed: onSearchPressed,
-                  ),
-                  const SizedBox(width: 6),
-                  PopupMenuButton<String>(
-                    tooltip: '프로필 메뉴',
-                    offset: const Offset(0, 46),
-                    color: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    onSelected: (value) async {
-                      if (value != 'logout') return;
-                      await ref.read(authRepositoryProvider).signOut();
-                      if (context.mounted) context.go(AppRoutes.login);
-                    },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'logout', child: Text('로그아웃')),
-                    ],
-                    child: const CircleAvatar(
-                      radius: 18,
-                      backgroundColor: AppColors.homePeach,
-                      backgroundImage: AssetImage('$_assetRoot/profile.png'),
-                    ),
-                  ),
-                ],
-              ),
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = width < 430;
+    return AppTopBar(
+      leading: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'StudyTogether',
+            style: TextStyle(
+              color: AppColors.homeInk,
+              fontSize: compact ? 18 : 20,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.6,
             ),
           ),
-        ),
+          if (!compact) ...[
+            const SizedBox(width: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 11,
+                vertical: 6,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.homeCream,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Text(
+                '아카이브',
+                style: TextStyle(
+                  color: AppColors.homeBrown,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
+      title: width >= 680 ? const Text('내 클래스') : null,
+      actions: [
+        _AssetIconButton(
+          asset: '$_assetRoot/bell.svg',
+          tooltip: '알림',
+          onPressed: onBellPressed,
+        ),
+        _AssetIconButton(
+          asset: '$_assetRoot/search.svg',
+          tooltip: '검색',
+          onPressed: onSearchPressed,
+        ),
+        const SizedBox(width: 6),
+        PopupMenuButton<String>(
+          tooltip: '프로필 메뉴',
+          offset: const Offset(0, 46),
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          onSelected: (value) async {
+            if (value != 'logout') return;
+            await ref.read(authRepositoryProvider).signOut();
+            if (context.mounted) context.go(AppRoutes.login);
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'logout', child: Text('로그아웃')),
+          ],
+          child: const CircleAvatar(
+            radius: 18,
+            backgroundColor: AppColors.homePeach,
+            backgroundImage: AssetImage('$_assetRoot/profile.png'),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -447,7 +413,11 @@ class _ClassGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         const gap = 18.0;
-        final columns = constraints.maxWidth >= 720 ? 2 : 1;
+        final columns = constraints.maxWidth >= 1100
+            ? 3
+            : constraints.maxWidth >= 720
+                ? 2
+                : 1;
         final cardWidth = (constraints.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
           spacing: gap,
@@ -777,60 +747,55 @@ class _HomeBottomArea extends StatelessWidget {
               onTap: () => _showMessage(context, '최근 활동 화면은 다음 단계에서 연결할게요.'),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 976),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 68,
-                          height: 36,
-                          child: Stack(
-                            children: [
-                              SvgPicture.asset(
-                                '$_assetRoot/activity_avatar_1.svg',
-                                width: 36,
-                              ),
-                              Positioned(
-                                left: 26,
-                                child: SvgPicture.asset(
-                                  '$_assetRoot/activity_avatar_2.svg',
-                                  width: 36,
-                                ),
-                              ),
-                            ],
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 68,
+                      height: 36,
+                      child: Stack(
+                        children: [
+                          SvgPicture.asset(
+                            '$_assetRoot/activity_avatar_1.svg',
+                            width: 36,
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        const Expanded(
-                          child: Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: '+5  ',
-                                  style: TextStyle(
-                                    color: AppColors.homeBrown,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                TextSpan(text: '친구들이 새로운 피드백을 남겼어요'),
-                              ],
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: AppColors.homeMuted,
-                              fontSize: 12,
+                          Positioned(
+                            left: 26,
+                            child: SvgPicture.asset(
+                              '$_assetRoot/activity_avatar_2.svg',
+                              width: 36,
                             ),
                           ),
-                        ),
-                        SvgPicture.asset(
-                          '$_assetRoot/activity_arrow.svg',
-                          width: 6,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '+5  ',
+                              style: TextStyle(
+                                color: AppColors.homeBrown,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            TextSpan(text: '친구들이 새로운 피드백을 남겼어요'),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.homeMuted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    SvgPicture.asset(
+                      '$_assetRoot/activity_arrow.svg',
+                      width: 6,
+                    ),
+                  ],
                 ),
               ),
             ),

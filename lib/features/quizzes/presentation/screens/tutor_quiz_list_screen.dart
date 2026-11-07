@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_status.dart';
 import 'package:tutoring/features/quizzes/domain/entities/study_quiz.dart';
@@ -27,23 +28,13 @@ class TutorQuizListScreen extends ConsumerWidget {
     });
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
+      appBar: AppTopBar(
         leading: IconButton(
+          tooltip: '클래스로 돌아가기',
           onPressed: () => context.pop(),
           icon: const Icon(Icons.arrow_back),
         ),
         title: Text(studyClass?.title ?? '퀴즈 관리'),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: action.isLoading
-            ? null
-            : () => context.push(AppRoutes.newTutorQuiz(classId)),
-        backgroundColor: AppColors.coral,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
-        label: const Text('새 퀴즈'),
       ),
       body: quizzes.when(
         loading: () => const Center(
@@ -58,6 +49,7 @@ class TutorQuizListScreen extends ConsumerWidget {
         data: (items) => _QuizListBody(
           classId: classId,
           quizzes: items,
+          onCreate: () => context.push(AppRoutes.newTutorQuiz(classId)),
           actionDisabled: action.isLoading,
           onPublish: (quiz) => _publish(context, ref, quiz),
           onUnpublish: (quiz) => _unpublish(ref, quiz),
@@ -124,6 +116,7 @@ class _QuizListBody extends StatelessWidget {
   const _QuizListBody({
     required this.classId,
     required this.quizzes,
+    required this.onCreate,
     required this.actionDisabled,
     required this.onPublish,
     required this.onUnpublish,
@@ -132,65 +125,52 @@ class _QuizListBody extends StatelessWidget {
 
   final String classId;
   final List<StudyQuiz> quizzes;
+  final VoidCallback onCreate;
   final bool actionDisabled;
   final ValueChanged<StudyQuiz> onPublish;
   final ValueChanged<StudyQuiz> onUnpublish;
   final ValueChanged<StudyQuiz> onDelete;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(24, 24, 24, 110),
-    child: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 820),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              '퀴즈',
-              style: TextStyle(
-                color: AppColors.homeInk,
-                fontSize: 30,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              '학습 내용을 확인할 문제를 만들어보세요.',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 26),
-            if (quizzes.isEmpty)
-              const _EmptyQuizzes()
-            else
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: AppColors.border),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    for (var index = 0; index < quizzes.length; index++) ...[
-                      _QuizRow(
-                        classId: classId,
-                        quiz: quizzes[index],
-                        disabled: actionDisabled,
-                        onPublish: () => onPublish(quizzes[index]),
-                        onUnpublish: () => onUnpublish(quizzes[index]),
-                        onDelete: () => onDelete(quizzes[index]),
-                      ),
-                      if (index < quizzes.length - 1)
-                        const Divider(height: 1, color: AppColors.homeDivider),
-                    ],
-                  ],
-                ),
-              ),
-          ],
+  Widget build(BuildContext context) => AppPageBody(
+    children: [
+      AppPageHeading(
+        title: '퀴즈',
+        subtitle: '학습 내용을 확인할 문제를 만들어보세요.',
+        action: AppHeadingButton(
+          label: '새 퀴즈',
+          onPressed: actionDisabled ? null : onCreate,
         ),
       ),
-    ),
+      const SizedBox(height: 26),
+      if (quizzes.isEmpty)
+        const _EmptyQuizzes()
+      else
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var index = 0; index < quizzes.length; index++) ...[
+                _QuizRow(
+                  classId: classId,
+                  quiz: quizzes[index],
+                  disabled: actionDisabled,
+                  onPublish: () => onPublish(quizzes[index]),
+                  onUnpublish: () => onUnpublish(quizzes[index]),
+                  onDelete: () => onDelete(quizzes[index]),
+                ),
+                if (index < quizzes.length - 1)
+                  const Divider(height: 1, color: AppColors.homeDivider),
+              ],
+            ],
+          ),
+        ),
+    ],
   );
 }
 

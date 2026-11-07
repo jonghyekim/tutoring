@@ -46,98 +46,95 @@ class _ClassAddSheetState extends ConsumerState<_ClassAddSheet> {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return Align(
       alignment: Alignment.bottomCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 896),
-        child: Material(
-          color: Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: EdgeInsets.only(bottom: keyboard),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(height: 12),
-                  Container(
-                    width: 48,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: const Color(0x99DBC1B9),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
+      child: Material(
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: keyboard),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 12),
+                Container(
+                  width: 48,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: const Color(0x99DBC1B9),
+                    borderRadius: BorderRadius.circular(99),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(36, 8, 20, 17),
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '클래스 추가',
-                                style: TextStyle(
-                                  color: AppColors.textPrimary,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(36, 8, 20, 17),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '클래스 추가',
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 24,
+                                fontWeight: FontWeight.w700,
                               ),
-                              SizedBox(height: 4),
-                              Text(
-                                '새로운 클래스를 만들거나 기존 클래스에 참여할 수 있어요.',
-                                style: TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 14,
-                                ),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              '새로운 클래스를 만들거나 기존 클래스에 참여할 수 있어요.',
+                              style: TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 14,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                        IconButton(
-                          tooltip: '닫기',
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.close, size: 20),
-                        ),
-                      ],
-                    ),
+                      ),
+                      IconButton(
+                        tooltip: '닫기',
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.close, size: 20),
+                      ),
+                    ],
                   ),
-                  const Divider(height: 1, color: AppColors.softGray),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(36, 24, 36, 36),
-                    child: Column(
-                      children: [
-                        _ModeSelector(
-                          isCreateMode: _isCreateMode,
-                          onChanged: (value) => setState(() {
-                            _isCreateMode = value;
-                            _createdClass = null;
-                          }),
-                        ),
-                        const SizedBox(height: 24),
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 180),
-                          child: _isCreateMode
-                              ? _CreateForm(
-                                  key: const ValueKey('create'),
-                                  titleController: _titleController,
-                                  descriptionController: _descriptionController,
-                                  isLoading: action.isLoading,
-                                  createdClass: _createdClass,
-                                  onSubmit: _createClass,
-                                )
-                              : _JoinForm(
-                                  key: const ValueKey('join'),
-                                  codeController: _codeController,
-                                  isLoading: action.isLoading,
-                                  onSubmit: _joinClass,
-                                ),
-                        ),
-                      ],
-                    ),
+                ),
+                const Divider(height: 1, color: AppColors.softGray),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(36, 24, 36, 36),
+                  child: Column(
+                    children: [
+                      _ModeSelector(
+                        isCreateMode: _isCreateMode,
+                        onChanged: (value) => setState(() {
+                          _isCreateMode = value;
+                          _createdClass = null;
+                        }),
+                      ),
+                      const SizedBox(height: 24),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        child: _isCreateMode
+                            ? _CreateForm(
+                                key: const ValueKey('create'),
+                                titleController: _titleController,
+                                descriptionController: _descriptionController,
+                                isLoading: action.isLoading,
+                                createdClass: _createdClass,
+                                onSubmit: _createClass,
+                              )
+                            : _JoinForm(
+                                key: const ValueKey('join'),
+                                codeController: _codeController,
+                                isLoading: action.isLoading,
+                                onSubmit: _joinClass,
+                              ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
