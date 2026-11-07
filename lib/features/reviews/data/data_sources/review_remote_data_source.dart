@@ -18,13 +18,22 @@ class ReviewRemoteDataSource {
   Stream<List<ReviewDto>> watchReviews({
     required String userId,
     required String classId,
-  }) => _reviews(userId)
-      .where('classId', isEqualTo: classId)
-      .snapshots()
-      .map((snapshot) {
-        final items =
-            snapshot.docs.map(ReviewDto.fromFirestore).toList(growable: true)
-              ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  }) => _reviews(userId).where('classId', isEqualTo: classId).snapshots().map((
+    snapshot,
+  ) {
+    final items = snapshot.docs
+        .map(ReviewDto.fromFirestore)
+        .toList(growable: true)
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return List.unmodifiable(items);
+  });
+
+  Stream<List<ReviewDto>> watchAllReviews({required String userId}) =>
+      _reviews(userId).snapshots().map((snapshot) {
+        final items = snapshot.docs
+            .map(ReviewDto.fromFirestore)
+            .toList(growable: true)
+          ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
         return List.unmodifiable(items);
       });
 

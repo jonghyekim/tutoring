@@ -58,8 +58,6 @@ StudyClass sampleClass({String id = 'class-1', String title = '파이썬 기초 
       tutorId: tutorUser.uid,
       tutorName: '김튜터',
       inviteCode: 'ABCD1234',
-      recentTopic: '딕셔너리와 집합',
-      progress: 0.45,
       memberCount: 5,
       noteCount: 3,
       createdAt: testDate,
@@ -540,6 +538,15 @@ class FakeReviewRepository implements ReviewRepository {
   );
 
   @override
+  Stream<List<ReviewItem>> watchAllReviews({required String userId}) =>
+      Stream.value(
+        items.values
+            .where((item) => item.userId == userId)
+            .toList(growable: true)
+          ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)),
+      );
+
+  @override
   Future<ReviewItem?> getReview({
     required String userId,
     required String reviewId,
@@ -620,8 +627,10 @@ Widget buildSignedInApp({
   List<QuizQuestion>? questions,
   List<QuizAttempt>? attempts,
   FakeReviewRepository? reviews,
+  List<Override> extraOverrides = const [],
 }) => ProviderScope(
   overrides: [
+    ...extraOverrides,
     authRepositoryProvider.overrideWithValue(
       FakeAuthRepository(user: user, profile: profileFor(user, role)),
     ),

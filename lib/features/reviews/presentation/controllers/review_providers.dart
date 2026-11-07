@@ -16,9 +16,17 @@ typedef ReviewDetailKey = ({String userId, String classId, String reviewId});
 /// Review items of the signed-in user for one class, newest first.
 final classReviewsProvider =
     StreamProvider.family<List<ReviewItem>, ClassReviewKey>((ref, key) {
-  return ref
-      .watch(reviewRepositoryProvider)
-      .watchReviews(userId: key.userId, classId: key.classId);
+      return ref
+          .watch(reviewRepositoryProvider)
+          .watchReviews(userId: key.userId, classId: key.classId);
+    });
+
+/// Every review item of the signed-in user, all classes, newest first.
+final myReviewsProvider = StreamProvider.family<List<ReviewItem>, String>((
+  ref,
+  userId,
+) {
+  return ref.watch(reviewRepositoryProvider).watchAllReviews(userId: userId);
 });
 
 /// One review item together with the live question and related note.
@@ -62,46 +70,46 @@ class ReviewDetail {
 /// detail without question/note rather than an error.
 final reviewDetailProvider = FutureProvider.autoDispose
     .family<ReviewDetail?, ReviewDetailKey>((ref, key) async {
-  final item = await ref
-      .watch(reviewRepositoryProvider)
-      .getReview(userId: key.userId, reviewId: key.reviewId);
-  if (item == null) return null;
+      final item = await ref
+          .watch(reviewRepositoryProvider)
+          .getReview(userId: key.userId, reviewId: key.reviewId);
+      if (item == null) return null;
 
-  QuizQuestion? question;
-  try {
-    final quizRepository = ref.watch(quizRepositoryProvider);
-    final quiz = await quizRepository.getQuiz(key.classId, item.quizId);
-    if (quiz != null && quiz.status == QuizStatus.published) {
-      final questions = await quizRepository.getQuestions(
-        key.classId,
-        item.quizId,
-      );
-      for (final candidate in questions) {
-        if (candidate.id == item.questionId) {
-          question = candidate;
-          break;
+      QuizQuestion? question;
+      try {
+        final quizRepository = ref.watch(quizRepositoryProvider);
+        final quiz = await quizRepository.getQuiz(key.classId, item.quizId);
+        if (quiz != null && quiz.status == QuizStatus.published) {
+          final questions = await quizRepository.getQuestions(
+            key.classId,
+            item.quizId,
+          );
+          for (final candidate in questions) {
+            if (candidate.id == item.questionId) {
+              question = candidate;
+              break;
+            }
+          }
+        }
+      } catch (_) {
+        question = null;
+      }
+
+      StudyNote? relatedNote;
+      final noteId = item.noteId;
+      if (noteId != null && noteId.isNotEmpty) {
+        try {
+          relatedNote = await ref
+              .watch(noteRepositoryProvider)
+              .getNote(key.classId, noteId);
+        } catch (_) {
+          relatedNote = null;
         }
       }
-    }
-  } catch (_) {
-    question = null;
-  }
 
-  StudyNote? relatedNote;
-  final noteId = item.noteId;
-  if (noteId != null && noteId.isNotEmpty) {
-    try {
-      relatedNote = await ref
-          .watch(noteRepositoryProvider)
-          .getNote(key.classId, noteId);
-    } catch (_) {
-      relatedNote = null;
-    }
-  }
-
-  return ReviewDetail(
-    item: item,
-    question: question,
-    relatedNote: relatedNote,
-  );
-});
+      return ReviewDetail(
+        item: item,
+        question: question,
+        relatedNote: relatedNote,
+      );
+    });

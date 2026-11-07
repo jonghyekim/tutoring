@@ -7,6 +7,9 @@ abstract interface class ReviewRepository {
     required String classId,
   });
 
+  /// Every review item of the user across classes, newest change first.
+  Stream<List<ReviewItem>> watchAllReviews({required String userId});
+
   Future<ReviewItem?> getReview({
     required String userId,
     required String reviewId,
@@ -26,13 +29,7 @@ abstract interface class ReviewRepository {
     required int selectedOptionIndex,
   });
 
-  Future<void> markReviewed({
-    required String userId,
-    required String reviewId,
-  });
+  Future<void> markReviewed({required String userId, required String reviewId});
 
-  Future<void> deleteReview({
-    required String userId,
-    required String reviewId,
-  });
+  Future<void> deleteReview({required String userId, required String reviewId});
 }

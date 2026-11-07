@@ -65,8 +65,6 @@ class ClassRemoteDataSource {
       tutorId: userId,
       tutorName: tutorName.trim().isEmpty ? 'Tutor' : tutorName.trim(),
       inviteCode: _inviteCode(),
-      recentTopic: '첫 학습을 시작해 보세요',
-      progress: 0,
       memberCount: 1,
       noteCount: 0,
       createdAt: DateTime.now(),

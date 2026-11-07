@@ -14,9 +14,17 @@ class FirestoreReviewRepository implements ReviewRepository {
   }) => _remoteDataSource
       .watchReviews(userId: userId, classId: classId)
       .map(
-        (items) =>
-            items.map((item) => item.toDomain()).toList(growable: false),
+        (items) => items.map((item) => item.toDomain()).toList(growable: false),
       );
+
+  @override
+  Stream<List<ReviewItem>> watchAllReviews({required String userId}) =>
+      _remoteDataSource
+          .watchAllReviews(userId: userId)
+          .map(
+            (items) =>
+                items.map((item) => item.toDomain()).toList(growable: false),
+          );
 
   @override
   Future<ReviewItem?> getReview({
