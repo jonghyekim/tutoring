@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/features/quizzes/presentation/widgets/explanation_text.dart';
+import 'package:tutoring/features/quizzes/presentation/widgets/quiz_question_card.dart';
 
 /// Explanation card shown after an answer is checked (09_Quiz_Feedback).
 class QuizFeedbackCard extends StatelessWidget {
   const QuizFeedbackCard({
     super.key,
+    this.mode = QuizSessionMode.quiz,
     required this.correct,
     required this.explanation,
     this.reviewSaved = false,
@@ -14,8 +16,23 @@ class QuizFeedbackCard extends StatelessWidget {
     this.onRelatedNote,
   });
 
+  final QuizSessionMode mode;
   final bool correct;
   final String explanation;
+
+  bool get _isReview => mode == QuizSessionMode.review;
+
+  String get _title {
+    if (!correct) return '한 번 더 확인해볼까요?';
+    return _isReview ? '이제 이해했어요!' : '잘했어요!';
+  }
+
+  String get _savedMessage {
+    if (!_isReview) return '복습 목록에 자동으로 추가했어요.';
+    return correct
+        ? "개념을 올바르게 확인했어요. 이 문제를 '다시 확인함'으로 바꿨어요."
+        : '복습 목록에 그대로 남아요. 다음에 다시 만나요.';
+  }
 
   /// Shows the "복습 목록에 자동으로 추가했어요" line.
   final bool reviewSaved;
@@ -62,7 +79,7 @@ class QuizFeedbackCard extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                correct ? '잘했어요!' : '한 번 더 확인해볼까요?',
+                _title,
                 style: const TextStyle(
                   color: AppColors.homeInk,
                   fontSize: 18,
@@ -70,6 +87,25 @@ class QuizFeedbackCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (_isReview && correct && reviewSaved)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.sage,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Text(
+                  '기억 복구됨',
+                  style: TextStyle(
+                    color: AppColors.homeSageDark,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
           ],
         ),
         const SizedBox(height: 14),
@@ -85,15 +121,24 @@ class QuizFeedbackCard extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  reviewSaved ? Icons.bookmark : Icons.error_outline,
+                  reviewSaved
+                      ? (_isReview && correct
+                          ? Icons.check_circle_outline
+                          : Icons.bookmark)
+                      : Icons.error_outline,
                   size: 14,
-                  color: reviewSaved ? AppColors.homeBrown : AppColors.coralDark,
+                  color:
+                      reviewSaved
+                          ? (_isReview && correct
+                              ? AppColors.homeSageDark
+                              : AppColors.homeBrown)
+                          : AppColors.coralDark,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     reviewSaved
-                        ? '복습 목록에 자동으로 추가했어요.'
+                        ? _savedMessage
                         : '복습 목록에 저장하지 못했어요. 네트워크나 권한을 확인해주세요.',
                     style: TextStyle(
                       color:

@@ -54,6 +54,16 @@ abstract final class AppRoutes {
   static String reviewDetail(String classId, String reviewId) =>
       '/classes/$classId/review/$reviewId';
 
+  /// Inverse of [reviewSession]: the review ids carried by the `ids` query.
+  static List<String> parseReviewSessionIds(String? query) =>
+      query == null
+          ? const []
+          : query
+              .split(',')
+              .map((id) => id.trim())
+              .where((id) => id.isNotEmpty)
+              .toList(growable: false);
+
   /// Retry session over the given review ids (comma-separated `ids` query).
   static String reviewSession(String classId, {required Iterable<String> ids}) {
     final joined = ids.join(',');

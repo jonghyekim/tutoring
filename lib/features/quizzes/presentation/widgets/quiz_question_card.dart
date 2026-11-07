@@ -5,6 +5,9 @@ import 'package:tutoring/features/quizzes/presentation/widgets/explanation_text.
 import 'package:tutoring/features/quizzes/presentation/widgets/quiz_feedback_card.dart';
 import 'package:tutoring/features/quizzes/presentation/widgets/quiz_option_tile.dart';
 
+/// Which flow a question card belongs to; it only changes labels and texts.
+enum QuizSessionMode { quiz, review }
+
 /// Question, four options and (after checking) the feedback card.
 ///
 /// Buttons are not part of the card: the quiz screen pins them in its bottom
@@ -18,6 +21,8 @@ class QuizQuestionCard extends StatelessWidget {
     required this.onSelectAnswer,
     this.questionNumber,
     this.showQuestionLabel = true,
+    this.mode = QuizSessionMode.quiz,
+    this.topicLabel,
     this.isReviewSaved = false,
     this.isReviewSaveFailed = false,
     this.relatedNoteTitle,
@@ -33,6 +38,10 @@ class QuizQuestionCard extends StatelessWidget {
   /// One-based number shown as "QUESTION n".
   final int? questionNumber;
   final bool showQuestionLabel;
+  final QuizSessionMode mode;
+
+  /// Review retry: topic shown in the "다시 풀기 · 주제" chip.
+  final String? topicLabel;
   final bool isReviewSaved;
   final bool isReviewSaveFailed;
   final String? relatedNoteTitle;
@@ -69,16 +78,39 @@ class QuizQuestionCard extends StatelessWidget {
                 ),
               ),
             ),
-            const Icon(
-              Icons.check_circle_outline,
-              size: 14,
-              color: AppColors.textSecondary,
-            ),
-            const SizedBox(width: 5),
-            const Text(
-              '객관식',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
-            ),
+            if (mode == QuizSessionMode.review)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.sage,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  topicLabel == null || topicLabel!.isEmpty
+                      ? '다시 풀기'
+                      : '다시 풀기 · $topicLabel',
+                  style: const TextStyle(
+                    color: AppColors.homeSageDark,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              )
+            else ...[
+              const Icon(
+                Icons.check_circle_outline,
+                size: 14,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 5),
+              const Text(
+                '객관식',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 12),
@@ -106,10 +138,14 @@ class QuizQuestionCard extends StatelessWidget {
       if (isAnswerChecked) ...[
         const SizedBox(height: 24),
         QuizFeedbackCard(
+          mode: mode,
           correct: isCorrect,
           explanation: question.explanation,
-          reviewSaved: !isCorrect && isReviewSaved,
-          reviewSaveFailed: !isCorrect && isReviewSaveFailed,
+          reviewSaved:
+              isReviewSaved && (!isCorrect || mode == QuizSessionMode.review),
+          reviewSaveFailed:
+              isReviewSaveFailed &&
+              (!isCorrect || mode == QuizSessionMode.review),
           relatedNoteTitle: relatedNoteTitle,
           onRelatedNote: onRelatedNote,
         ),

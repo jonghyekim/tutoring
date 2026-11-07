@@ -17,7 +17,7 @@ import 'package:tutoring/features/quizzes/presentation/screens/tutor_quiz_list_s
 import 'package:tutoring/features/quizzes/presentation/screens/tutee_quiz_list_screen.dart';
 import 'package:tutoring/features/quizzes/presentation/screens/quiz_solve_screen.dart';
 import 'package:tutoring/features/reviews/presentation/screens/class_review_screen.dart';
-import 'package:tutoring/features/reviews/presentation/screens/review_coming_soon_screen.dart';
+import 'package:tutoring/features/reviews/presentation/screens/review_session_screen.dart';
 import 'package:tutoring/features/reviews/presentation/screens/review_detail_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -135,9 +135,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // `session` must be registered before `:reviewId` so it is not read as an id.
       GoRoute(
         path: AppRoutes.reviewSessionPath,
-        builder: (_, state) => ReviewComingSoonScreen(
+        builder: (_, state) => ReviewSessionScreen(
           classId: state.pathParameters['classId']!,
-          title: '복습',
+          reviewIds: AppRoutes.parseReviewSessionIds(
+            state.uri.queryParameters['ids'],
+          ),
         ),
       ),
       GoRoute(
