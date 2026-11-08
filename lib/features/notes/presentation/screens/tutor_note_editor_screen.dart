@@ -155,7 +155,7 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
                     compact: compact,
                     children: [
                       _MetadataEditor(
-                        classTitle: studyClass?.title ?? 'StudyTogether',
+                        classTitle: studyClass?.title ?? 'Tugether',
                         titleController: _titleController,
                         summaryController: _summaryController,
                         weekController: _weekController,
@@ -338,7 +338,7 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
     NoteEditorState editor,
   ) async {
     if (!editor.isDirty) {
-      context.pop();
+      _leaveEditor(context);
       return;
     }
     final close = await showDialog<bool>(
@@ -359,7 +359,15 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
             ],
           ),
     );
-    if (close == true && context.mounted) context.pop();
+    if (close == true && context.mounted) _leaveEditor(context);
+  }
+
+  void _leaveEditor(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+    context.go(AppRoutes.tutorNotes(widget.classId));
   }
 
   Future<void> _showAddBlockSheet(
@@ -719,24 +727,59 @@ class _BlockEditorState extends State<_BlockEditor> {
 
   void _onChanged(String value) {
     widget.onContentChanged(value);
-    if ((value == '/' || value == '//') && !_openingSlashMenu) {
-      _openSlashMenu();
+    if (widget.block.type == NoteBlockType.code ||
+        widget.block.type == NoteBlockType.image) {
+      return;
+    }
+    if (_openingSlashMenu) return;
+
+    final selection = _controller.selection;
+    final cursor =
+        selection.isValid && selection.baseOffset >= 0
+            ? selection.baseOffset
+            : value.length;
+    if (cursor > value.length) return;
+    final beforeCursor = value.substring(0, cursor);
+
+    if (beforeCursor.endsWith('//')) {
+      _openSlashMenu(commandStart: cursor - 2, commandEnd: cursor);
+      return;
+    }
+    if (beforeCursor.endsWith('/') &&
+        (cursor == 1 || _isSlashBoundary(value[cursor - 2]))) {
+      _openSlashMenu(commandStart: cursor - 1, commandEnd: cursor);
     }
   }
 
-  Future<void> _openSlashMenu() async {
+  bool _isSlashBoundary(String character) =>
+      character == ' ' || character == '\n' || character == '\t';
+
+  Future<void> _openSlashMenu({int? commandStart, int? commandEnd}) async {
     _openingSlashMenu = true;
     final type = await widget.onSlashCommand();
     if (!mounted) return;
     _openingSlashMenu = false;
     if (type != null) {
-      _controller.clear();
-      widget.onContentChanged('');
+      if (commandStart != null &&
+          commandEnd != null &&
+          commandStart >= 0 &&
+          commandEnd <= _controller.text.length &&
+          commandStart < commandEnd) {
+        final text = _controller.text;
+        final updated = text.replaceRange(commandStart, commandEnd, '');
+        _controller.value = TextEditingValue(
+          text: updated,
+          selection: TextSelection.collapsed(offset: commandStart),
+        );
+        widget.onContentChanged(updated);
+      }
       widget.onTypeChanged(type);
       setState(() => _editing = true);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focusNode.requestFocus();
+      if (mounted && widget.block.type != NoteBlockType.code) {
+        _focusNode.requestFocus();
+      }
     });
   }
 
@@ -1014,10 +1057,12 @@ class _CodeEditor extends StatelessWidget {
             key: ValueKey('${block.id}-language'),
             initialValue: block.language,
             onChanged: onLanguageChanged,
-            style: const TextStyle(color: AppColors.textFaint, fontSize: 12),
+            cursorColor: Colors.white70,
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
             decoration: const InputDecoration(
               hintText: 'language',
-              hintStyle: TextStyle(color: AppColors.textFaint),
+              hintStyle: TextStyle(color: Colors.white54),
+              filled: false,
               border: InputBorder.none,
               isDense: true,
             ),
@@ -1026,9 +1071,11 @@ class _CodeEditor extends StatelessWidget {
         TextFormField(
           key: ValueKey(block.id),
           initialValue: block.content,
+          autofocus: true,
           onChanged: onContentChanged,
           minLines: 4,
           maxLines: null,
+          cursorColor: Colors.white,
           style: const TextStyle(
             color: Colors.white,
             fontFamily: 'monospace',
@@ -1037,7 +1084,8 @@ class _CodeEditor extends StatelessWidget {
           ),
           decoration: const InputDecoration(
             hintText: '코드를 입력하세요.',
-            hintStyle: TextStyle(color: AppColors.textFaint),
+            hintStyle: TextStyle(color: Colors.white54),
+            filled: false,
             border: InputBorder.none,
           ),
         ),
