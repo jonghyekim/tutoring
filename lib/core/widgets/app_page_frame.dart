@@ -107,7 +107,7 @@ class _TugetherTitle extends StatelessWidget {
             'Tugether',
             style: TextStyle(
               color: AppColors.homeInk,
-              fontSize: 16,
+              fontSize: 20,
               fontWeight: FontWeight.w800,
             ),
           ),

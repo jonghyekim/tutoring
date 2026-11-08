@@ -34,7 +34,6 @@ class TutorClassHomeScreen extends ConsumerWidget {
     final notes = ref.watch(allNotesProvider(classId));
     return AppResponsiveScaffold(
       menu: TutorClassMenu(studyClass: studyClass, selected: ClassMenuItem.home),
-      title: _TutorTitle(studyClass: studyClass),
       actions: [
         IconButton(
           tooltip: '클래스 정보',
@@ -65,35 +64,6 @@ class TutorClassHomeScreen extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// Class title with "Tutor · name" under it, as in the Figma header.
-class _TutorTitle extends StatelessWidget {
-  const _TutorTitle({required this.studyClass});
-
-  final StudyClass studyClass;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment:
-        context.screenType == ScreenType.mobile
-            ? CrossAxisAlignment.center
-            : CrossAxisAlignment.center,
-    children: [
-      Text(studyClass.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      Text(
-        'Tutor · ${studyClass.tutorName}',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          color: AppColors.homeMuted,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-    ],
-  );
 }
 
 class _TutorBody extends ConsumerWidget {

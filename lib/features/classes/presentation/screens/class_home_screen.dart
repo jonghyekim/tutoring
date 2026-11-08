@@ -127,7 +127,6 @@ class _ClassHomeContent extends ConsumerWidget {
         selected: ClassMenuItem.home,
       ),
       menuIcon: SvgPicture.asset('$_classAssetRoot/menu.svg', width: 18),
-      title: Text(studyClass.title),
       actions: [
         IconButton(
           tooltip: '클래스 정보',
