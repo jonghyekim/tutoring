@@ -679,7 +679,10 @@ bool _canLinkBlock(NoteBlockType type) => switch (type) {
   NoteBlockType.paragraph ||
   NoteBlockType.code ||
   NoteBlockType.callout => true,
-  NoteBlockType.image || NoteBlockType.quote || NoteBlockType.quiz => false,
+  NoteBlockType.image ||
+  NoteBlockType.file ||
+  NoteBlockType.quote ||
+  NoteBlockType.quiz => false,
 };
 
 Future<StudyNote?> _showNotePicker(

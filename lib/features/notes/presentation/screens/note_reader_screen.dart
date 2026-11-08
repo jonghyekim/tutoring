@@ -28,6 +28,7 @@ import 'package:tutoring/features/quizzes/domain/entities/quiz_attempt.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_providers.dart';
 import 'package:tutoring/features/quizzes/presentation/widgets/explanation_text.dart';
 import 'package:tutoring/features/quizzes/presentation/widgets/quick_check_solver.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Focus-mode reader for one published note (Figma 06_Note_Reader): a 720
 /// column, no class menu, previous / next note in the footer and ←/→ keys.
@@ -889,6 +890,7 @@ class _BlockRenderer extends ConsumerWidget {
       NoteBlockType.quote => _QuoteBlock(block: block),
       NoteBlockType.callout => _CalloutBlock(block: block),
       NoteBlockType.image => _ImageBlock(block: block),
+      NoteBlockType.file => _FileBlock(block: block),
       NoteBlockType.paragraph => _ParagraphBlock(
         block: block,
         highlighted: highlight != null,
@@ -1248,6 +1250,27 @@ class _ImageBlock extends StatelessWidget {
   final NoteBlock block;
 
   @override
+  Widget build(BuildContext context) {
+    final url = block.attachmentUrl;
+    if (url == null || url.isEmpty) return _LegacyImageBlock(block: block);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Image.network(
+        url,
+        width: double.infinity,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => _LegacyImageBlock(block: block),
+      ),
+    );
+  }
+}
+
+class _LegacyImageBlock extends StatelessWidget {
+  const _LegacyImageBlock({required this.block});
+
+  final NoteBlock block;
+
+  @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(24),
     decoration: BoxDecoration(
@@ -1259,13 +1282,79 @@ class _ImageBlock extends StatelessWidget {
         const Icon(Icons.image_outlined, color: AppColors.textFaint),
         const SizedBox(height: 8),
         Text(
-          block.content,
+          block.attachmentName ?? block.content,
           textAlign: TextAlign.center,
           style: const TextStyle(color: AppColors.textSecondary),
         ),
       ],
     ),
   );
+}
+
+class _FileBlock extends StatelessWidget {
+  const _FileBlock({required this.block});
+
+  final NoteBlock block;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = block.attachmentUrl;
+    final isPdf = block.attachmentMimeType == 'application/pdf';
+    return Material(
+      color: AppColors.softGray,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap:
+            url == null || url.isEmpty
+                ? null
+                : () => launchUrl(
+                  Uri.parse(url),
+                  mode: LaunchMode.externalApplication,
+                ),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              Icon(
+                isPdf
+                    ? Icons.picture_as_pdf_outlined
+                    : Icons.slideshow_outlined,
+                size: 30,
+                color: AppColors.coralDark,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      block.attachmentName ?? block.content,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isPdf ? 'PDF 파일' : 'PowerPoint 파일',
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.open_in_new, color: AppColors.textSecondary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Soft coral inline Quick Check card (Figma 06); the question itself is the

@@ -11,6 +11,10 @@ class NoteBlockDto {
     required this.language,
     required this.quizId,
     required this.questionId,
+    required this.attachmentUrl,
+    required this.attachmentName,
+    required this.attachmentMimeType,
+    required this.storagePath,
   });
 
   final String id;
@@ -21,6 +25,10 @@ class NoteBlockDto {
   final String? language;
   final String? quizId;
   final String? questionId;
+  final String? attachmentUrl;
+  final String? attachmentName;
+  final String? attachmentMimeType;
+  final String? storagePath;
 
   factory NoteBlockDto.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> snapshot,
@@ -39,6 +47,10 @@ class NoteBlockDto {
       language: data['language'] as String?,
       quizId: data['quizId'] as String?,
       questionId: data['questionId'] as String?,
+      attachmentUrl: data['attachmentUrl'] as String?,
+      attachmentName: data['attachmentName'] as String?,
+      attachmentMimeType: data['attachmentMimeType'] as String?,
+      storagePath: data['storagePath'] as String?,
     );
   }
 
@@ -51,6 +63,10 @@ class NoteBlockDto {
     language: language,
     quizId: quizId,
     questionId: questionId,
+    attachmentUrl: attachmentUrl,
+    attachmentName: attachmentName,
+    attachmentMimeType: attachmentMimeType,
+    storagePath: storagePath,
   );
 
   factory NoteBlockDto.fromDomain(NoteBlock block) => NoteBlockDto(
@@ -62,6 +78,10 @@ class NoteBlockDto {
     language: block.language,
     quizId: block.quizId,
     questionId: block.questionId,
+    attachmentUrl: block.attachmentUrl,
+    attachmentName: block.attachmentName,
+    attachmentMimeType: block.attachmentMimeType,
+    storagePath: block.storagePath,
   );
 
   Map<String, Object?> toFirestore() => {
@@ -72,5 +92,9 @@ class NoteBlockDto {
     'language': language,
     'quizId': quizId,
     'questionId': questionId,
+    'attachmentUrl': attachmentUrl,
+    'attachmentName': attachmentName,
+    'attachmentMimeType': attachmentMimeType,
+    'storagePath': storagePath,
   };
 }

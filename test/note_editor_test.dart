@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tutoring/features/notes/data/dtos/quick_check_dto.dart';
+import 'package:tutoring/features/notes/domain/entities/note_asset.dart';
 import 'package:tutoring/features/notes/domain/entities/note_block.dart';
 import 'package:tutoring/features/notes/domain/entities/note_status.dart';
 import 'package:tutoring/features/notes/domain/entities/quick_check.dart';
@@ -176,6 +177,32 @@ void main() {
     expect(controller.state.blocks.last.type, NoteBlockType.code);
     expect(controller.state.blocks.last.content, 'print("hello")');
     expect(controller.state.blocks.map((block) => block.order), [0, 1]);
+  });
+
+  test('uploaded note asset keeps its file metadata in a block', () {
+    final repository = _FakeNoteRepository();
+    final controller = NoteEditorController(
+      repository: repository,
+      args: (classId: 'class-1', userId: 'tutor-1', noteId: null),
+    );
+    addTearDown(controller.dispose);
+
+    final blockId = controller.addAssetBlock(
+      const NoteAsset(
+        kind: NoteAssetKind.document,
+        name: 'lesson.pdf',
+        mimeType: 'application/pdf',
+        storagePath: 'classes/class-1/note-assets/tutor-1/lesson.pdf',
+        downloadUrl: 'https://example.test/lesson.pdf',
+      ),
+    );
+
+    final block = controller.state.blocks.single;
+    expect(block.id, blockId);
+    expect(block.type, NoteBlockType.file);
+    expect(block.attachmentName, 'lesson.pdf');
+    expect(block.attachmentMimeType, 'application/pdf');
+    expect(block.storagePath, contains('note-assets'));
   });
 
   test('linking a quiz question stores references without copying a block model', () {

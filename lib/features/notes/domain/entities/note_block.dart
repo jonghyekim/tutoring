@@ -5,6 +5,7 @@ enum NoteBlockType {
   paragraph('paragraph'),
   code('code'),
   image('image'),
+  file('file'),
   quote('quote'),
   callout('callout'),
   quiz('quiz');
@@ -19,6 +20,7 @@ enum NoteBlockType {
     'heading3' => NoteBlockType.heading3,
     'code' => NoteBlockType.code,
     'image' => NoteBlockType.image,
+    'file' => NoteBlockType.file,
     'quote' => NoteBlockType.quote,
     'callout' => NoteBlockType.callout,
     'quiz' => NoteBlockType.quiz,
@@ -36,6 +38,10 @@ class NoteBlock {
     required this.language,
     this.quizId,
     this.questionId,
+    this.attachmentUrl,
+    this.attachmentName,
+    this.attachmentMimeType,
+    this.storagePath,
   });
 
   final String id;
@@ -46,6 +52,10 @@ class NoteBlock {
   final String? language;
   final String? quizId;
   final String? questionId;
+  final String? attachmentUrl;
+  final String? attachmentName;
+  final String? attachmentMimeType;
+  final String? storagePath;
 
   NoteBlock copyWith({
     String? id,
@@ -56,6 +66,10 @@ class NoteBlock {
     String? language,
     String? quizId,
     String? questionId,
+    String? attachmentUrl,
+    String? attachmentName,
+    String? attachmentMimeType,
+    String? storagePath,
   }) => NoteBlock(
     id: id ?? this.id,
     noteId: noteId ?? this.noteId,
@@ -65,5 +79,9 @@ class NoteBlock {
     language: language ?? this.language,
     quizId: quizId ?? this.quizId,
     questionId: questionId ?? this.questionId,
+    attachmentUrl: attachmentUrl ?? this.attachmentUrl,
+    attachmentName: attachmentName ?? this.attachmentName,
+    attachmentMimeType: attachmentMimeType ?? this.attachmentMimeType,
+    storagePath: storagePath ?? this.storagePath,
   );
 }
