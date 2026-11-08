@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
 
@@ -12,6 +14,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.title,
     this.actions = const <Widget>[],
     this.centerTitle = true,
+    this.showBrand = true,
     this.bottom,
   });
 
@@ -19,6 +22,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? title;
   final List<Widget> actions;
   final bool centerTitle;
+  final bool showBrand;
   final PreferredSizeWidget? bottom;
 
   @override
@@ -52,18 +56,20 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                     middleSpacing: 12,
                     leading: leading,
                     middle:
-                        title == null
-                            ? null
-                            : DefaultTextStyle.merge(
-                              style: const TextStyle(
-                                color: AppColors.homeInk,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              child: title!,
-                            ),
+                        showBrand
+                            ? _TugetherTitle(title: title)
+                            : title == null
+                                ? null
+                                : DefaultTextStyle.merge(
+                                  style: const TextStyle(
+                                    color: AppColors.homeInk,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  child: title!,
+                                ),
                     trailing:
                         actions.isEmpty
                             ? null
@@ -81,6 +87,55 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       ),
     );
   }
+}
+
+class _TugetherTitle extends StatelessWidget {
+  const _TugetherTitle({this.title});
+
+  final Widget? title;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => context.go(AppRoutes.home),
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+          child: Text(
+            'Tugether',
+            style: TextStyle(
+              color: AppColors.homeInk,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ),
+      if (title != null) ...[
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 7),
+          child: Text(
+            '·',
+            style: TextStyle(color: AppColors.textFaint, fontSize: 16),
+          ),
+        ),
+        Flexible(
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(
+              color: AppColors.homeInk,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            child: title!,
+          ),
+        ),
+      ],
+    ],
+  );
 }
 
 /// Scrollable page body with the shared side padding (20 on mobile, 24

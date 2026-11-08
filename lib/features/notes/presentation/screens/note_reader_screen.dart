@@ -160,7 +160,7 @@ class NoteReaderScreen extends ConsumerWidget {
               try {
                 await const NotePdfExportService().export(
                   note: studyNote,
-                  classTitle: studyClass?.title ?? 'StudyTogether',
+                  classTitle: studyClass?.title ?? 'Tugether',
                   blocks: noteBlocks,
                   annotations: annotationItems,
                   includePersonalAnnotations: value == 'pdf-personal',
@@ -264,7 +264,7 @@ class NoteReaderScreen extends ConsumerWidget {
                       data:
                           (items) => _ReaderDocument(
                             studyNote: studyNote,
-                            classTitle: studyClass?.title ?? 'StudyTogether',
+                            classTitle: studyClass?.title ?? 'Tugether',
                             blocks: items,
                             annotations: annotationItems,
                             progress: progress,

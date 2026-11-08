@@ -137,16 +137,24 @@ class _HomeHeader extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final compact = context.screenType == ScreenType.mobile;
     return AppTopBar(
+      showBrand: false,
       leading: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'StudyTogether',
-            style: TextStyle(
-              color: AppColors.homeInk,
-              fontSize: compact ? 18 : 20,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.5,
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => context.go(AppRoutes.home),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+              child: Text(
+                'Tugether',
+                style: TextStyle(
+                  color: AppColors.homeInk,
+                  fontSize: compact ? 18 : 20,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.5,
+                ),
+              ),
             ),
           ),
           if (!compact) ...[

@@ -162,7 +162,7 @@ class _ClassHomeContent extends ConsumerWidget {
             ),
           const SizedBox(height: 96),
           const Text(
-            'StudyTogether · 조용하고 차분한 학술 서재 환경',
+            'Tugether · 조용하고 차분한 학술 서재 환경',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.textSecondary, fontSize: 11),
           ),
