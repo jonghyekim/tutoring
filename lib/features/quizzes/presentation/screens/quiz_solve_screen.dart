@@ -8,7 +8,6 @@ import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
 import 'package:tutoring/core/widgets/primary_button.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
-import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_session_controller.dart';
 import 'package:tutoring/features/quizzes/presentation/widgets/quiz_session_widgets.dart';
 
@@ -40,7 +39,6 @@ class QuizSolveScreen extends ConsumerWidget {
     final provider = quizSessionControllerProvider(args);
     final session = ref.watch(provider);
     final controller = ref.read(provider.notifier);
-    final studyClass = ref.watch(studyClassProvider(classId)).asData?.value;
     final completionTarget = _relatedNote(session);
     final showProgress =
         !session.isLoading && !session.isComplete && session.questions.isNotEmpty;
@@ -51,10 +49,6 @@ class QuizSolveScreen extends ConsumerWidget {
           tooltip: '나가기',
           onPressed: () => _close(context, session),
           icon: const Icon(Icons.arrow_back),
-        ),
-        title: _QuizTitle(
-          title: session.quiz?.title ?? '퀴즈',
-          classTitle: studyClass?.title,
         ),
         actions: [
           if (showProgress)
@@ -186,49 +180,6 @@ class QuizSolveScreen extends ConsumerWidget {
 }
 
 typedef _RelatedNoteTarget = ({String noteId, String? blockId});
-
-/// Quiz title plus the class name as a chip (hidden on mobile).
-class _QuizTitle extends StatelessWidget {
-  const _QuizTitle({required this.title, required this.classTitle});
-
-  final String title;
-  final String? classTitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final chip = classTitle;
-    final showChip =
-        chip != null &&
-        chip.isNotEmpty &&
-        context.screenType != ScreenType.mobile;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
-        if (showChip) ...[
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: AppColors.noteHighlight,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              chip,
-              style: const TextStyle(
-                color: AppColors.homeMuted,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
 
 /// White outlined "오답 노트" button; icon only on mobile.
 class _ReviewNoteButton extends StatelessWidget {

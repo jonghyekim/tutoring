@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tutoring/features/notes/data/note_data_providers.dart';
-import 'package:tutoring/features/notes/domain/entities/note_asset.dart';
 import 'package:tutoring/features/notes/domain/entities/note_block.dart';
 import 'package:tutoring/features/notes/domain/entities/note_status.dart';
 import 'package:tutoring/features/notes/domain/entities/quick_check.dart';
@@ -217,28 +216,6 @@ class NoteEditorController extends StateNotifier<NoteEditorState> {
       );
     }
     _edit(state.copyWith(blocks: _normalize(blocks), quickChecksByBlockId: quickChecks));
-    return blockId;
-  }
-
-  String addAssetBlock(NoteAsset asset) {
-    final stamp = DateTime.now().microsecondsSinceEpoch;
-    final blockId = 'block-$stamp';
-    final block = NoteBlock(
-      id: blockId,
-      noteId: state.noteId ?? '',
-      type:
-          asset.kind == NoteAssetKind.image
-              ? NoteBlockType.image
-              : NoteBlockType.file,
-      order: state.blocks.length,
-      content: asset.name,
-      language: null,
-      attachmentUrl: asset.downloadUrl,
-      attachmentName: asset.name,
-      attachmentMimeType: asset.mimeType,
-      storagePath: asset.storagePath,
-    );
-    _edit(state.copyWith(blocks: _normalize([...state.blocks, block])));
     return blockId;
   }
 

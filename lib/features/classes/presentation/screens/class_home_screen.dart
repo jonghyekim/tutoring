@@ -177,48 +177,48 @@ class _ClassIntro extends StatelessWidget {
   final StudyClass studyClass;
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 5),
-        decoration: BoxDecoration(
-          color: AppColors.noteMemo,
-          border: Border.all(color: AppColors.border),
-          borderRadius: BorderRadius.circular(999),
+  Widget build(BuildContext context) {
+    final mobile = context.screenType == ScreenType.mobile;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '학습 클래스 · Tutor ${studyClass.tutorName}',
+          style: const TextStyle(
+            color: AppColors.homeMuted,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.2,
+          ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: const BoxDecoration(
-                color: AppColors.homeSageDark,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              'Tutor · ${studyClass.tutorName}',
-              style: const TextStyle(
-                color: AppColors.homeMuted,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+        const SizedBox(height: 6),
+        Text(
+          studyClass.title,
+          style: TextStyle(
+            color: AppColors.homeInk,
+            fontSize: mobile ? 26 : 30,
+            height: 1.3,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.75,
+          ),
         ),
-      ),
-      const SizedBox(height: AppSpacing.xs),
-      Text(
-        studyClass.description.isEmpty
-            ? '함께 배우고 기록하는 스터디 클래스입니다.'
-            : studyClass.description,
-        textAlign: TextAlign.center,
-        style: const TextStyle(color: AppColors.homeMuted, fontSize: 15),
-      ),
-    ],
-  );
+        const SizedBox(height: AppSpacing.xxs),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 620),
+          child: Text(
+            studyClass.description.isEmpty
+                ? '함께 배우고 기록하는 스터디 클래스입니다.'
+                : studyClass.description,
+            style: const TextStyle(
+              color: AppColors.homeMuted,
+              fontSize: 15,
+              height: 1.6,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// Hero card: the latest note with the class progress bar and "이어서 보기".

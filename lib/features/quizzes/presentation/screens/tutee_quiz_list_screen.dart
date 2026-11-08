@@ -36,7 +36,6 @@ class TuteeQuizListScreen extends ConsumerWidget {
                 studyClass: studyClass,
                 selected: ClassMenuItem.quizzes,
               ),
-      title: Text(studyClass?.title ?? '퀴즈'),
       body: quizzes.when(
         loading:
             () => const Center(

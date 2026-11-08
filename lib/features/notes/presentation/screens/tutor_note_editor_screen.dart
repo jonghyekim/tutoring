@@ -7,11 +7,9 @@ import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/notes/domain/entities/note_block.dart';
-import 'package:tutoring/features/notes/domain/entities/note_asset.dart';
 import 'package:tutoring/features/notes/domain/entities/note_status.dart';
 import 'package:tutoring/features/notes/domain/entities/quick_check.dart';
 import 'package:tutoring/features/notes/presentation/controllers/note_editor_controller.dart';
-import 'package:tutoring/features/notes/data/note_asset_providers.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_question.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_status.dart';
 import 'package:tutoring/features/quizzes/domain/entities/study_quiz.dart';
@@ -21,7 +19,6 @@ import 'package:tutoring/core/widgets/app_adaptive_sheet.dart';
 import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
 import 'package:tutoring/core/widgets/dashed_border.dart';
 import 'package:tutoring/features/notifications/presentation/controllers/notification_writer.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class TutorNoteEditorScreen extends ConsumerStatefulWidget {
   const TutorNoteEditorScreen({super.key, required this.classId, this.noteId});
@@ -40,7 +37,6 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
   final _weekController = TextEditingController(text: '1');
   var _syncedLoadedNote = false;
   String? _autofocusBlockId;
-  var _uploadingAsset = false;
 
   @override
   void dispose() {
@@ -140,7 +136,6 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
         onPressed: () => _closeEditor(context, editor),
         icon: const Icon(Icons.close),
       ),
-      title: Text(editor.status == NoteStatus.published ? '게시된 노트' : '노트 초안'),
       actions: [
         if (compact)
           Padding(
@@ -182,15 +177,6 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
                         ),
                       ],
                       const SizedBox(height: 36),
-                      if (_uploadingAsset) ...[
-                        const LinearProgressIndicator(color: AppColors.coral),
-                        const SizedBox(height: 16),
-                        const Text(
-                          '파일을 업로드하고 있어요...',
-                          style: TextStyle(color: AppColors.textSecondary),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
                       if (editor.blocks.isEmpty)
                         const _EmptyDocument()
                       else
@@ -234,11 +220,7 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
                               );
                               setState(() => _autofocusBlockId = newBlockId);
                             },
-                            onSlashCommand:
-                                () => _showBlockTypeSheet(
-                                  context,
-                                  allowAttachments: false,
-                                ),
+                            onSlashCommand: () => _showBlockTypeSheet(context),
                             onMoveUp:
                                 () => controller.moveBlock(
                                   editor.blocks[index].id,
@@ -267,13 +249,7 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
                         ],
                       _AddBlockButton(
                         onPressed:
-                            _uploadingAsset
-                                ? () {}
-                                : () => _showAddBlockSheet(
-                                  context,
-                                  controller,
-                                  user.uid,
-                                ),
+                            () => _showAddBlockSheet(context, controller),
                       ),
                     ],
                   ),
@@ -408,14 +384,9 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
   Future<void> _showAddBlockSheet(
     BuildContext context,
     NoteEditorController controller,
-    String userId,
   ) async {
-    final type = await _showBlockTypeSheet(context, allowAttachments: true);
+    final type = await _showBlockTypeSheet(context);
     if (type == null) return;
-    if (type == NoteBlockType.image || type == NoteBlockType.file) {
-      await _pickAndUploadAsset(context, controller, userId, type);
-      return;
-    }
     final blockId = controller.addBlock(type);
     if (type == NoteBlockType.quiz && context.mounted) {
       await _configureQuizBlock(
@@ -424,44 +395,6 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
         blockId,
         removeOnCancel: true,
       );
-    }
-  }
-
-  Future<void> _pickAndUploadAsset(
-    BuildContext context,
-    NoteEditorController controller,
-    String userId,
-    NoteBlockType type,
-  ) async {
-    setState(() => _uploadingAsset = true);
-    try {
-      final asset = await ref
-          .read(noteAssetRepositoryProvider)
-          .pickAndUpload(
-            classId: widget.classId,
-            userId: userId,
-            kind:
-                type == NoteBlockType.image
-                    ? NoteAssetKind.image
-                    : NoteAssetKind.document,
-          );
-      if (asset != null) controller.addAssetBlock(asset);
-    } on StateError catch (error) {
-      if (!context.mounted) return;
-      final message =
-          error.message == 'file-too-large'
-              ? '파일은 20MB 이하만 업로드할 수 있어요.'
-              : '파일을 읽지 못했어요. 다시 선택해주세요.';
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
-    } catch (_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('파일 업로드에 실패했어요.')));
-    } finally {
-      if (mounted) setState(() => _uploadingAsset = false);
     }
   }
 
@@ -806,10 +739,6 @@ class _BlockEditorState extends State<_BlockEditor> {
       widget.onEditQuiz?.call();
       return;
     }
-    if (widget.block.type == NoteBlockType.image ||
-        widget.block.type == NoteBlockType.file) {
-      return;
-    }
     setState(() => _editing = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -824,8 +753,7 @@ class _BlockEditorState extends State<_BlockEditor> {
   void _onChanged(String value) {
     widget.onContentChanged(value);
     if (widget.block.type == NoteBlockType.code ||
-        widget.block.type == NoteBlockType.image ||
-        widget.block.type == NoteBlockType.file) {
+        widget.block.type == NoteBlockType.image) {
       return;
     }
     if (_openingSlashMenu) return;
@@ -1074,8 +1002,21 @@ class _BlockPreview extends StatelessWidget {
         ),
         child: Text(block.content, style: _blockTextStyle(block.type)),
       ),
-      NoteBlockType.image => _EditorImageAttachment(block: block),
-      NoteBlockType.file => _EditorFileAttachment(block: block),
+      NoteBlockType.image => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: AppColors.softGray,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          children: [
+            const Icon(Icons.image_outlined, color: AppColors.textFaint),
+            const SizedBox(height: 8),
+            Text(block.content, textAlign: TextAlign.center),
+          ],
+        ),
+      ),
       NoteBlockType.quiz =>
         quickCheck == null
             ? const Text('Quick Check를 불러오지 못했어요.')
@@ -1088,119 +1029,6 @@ class _BlockPreview extends StatelessWidget {
       NoteBlockType.heading3 => const SizedBox.shrink(),
     };
   }
-}
-
-class _EditorImageAttachment extends StatelessWidget {
-  const _EditorImageAttachment({required this.block});
-
-  final NoteBlock block;
-
-  @override
-  Widget build(BuildContext context) {
-    final url = block.attachmentUrl;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child:
-          url == null || url.isEmpty
-              ? _MissingAttachment(name: block.attachmentName ?? block.content)
-              : Image.network(
-                url,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder:
-                    (_, _, _) => _MissingAttachment(
-                      name: block.attachmentName ?? block.content,
-                    ),
-              ),
-    );
-  }
-}
-
-class _EditorFileAttachment extends StatelessWidget {
-  const _EditorFileAttachment({required this.block});
-
-  final NoteBlock block;
-
-  @override
-  Widget build(BuildContext context) => _AttachmentTile(
-    name: block.attachmentName ?? block.content,
-    mimeType: block.attachmentMimeType,
-    url: block.attachmentUrl,
-  );
-}
-
-class _MissingAttachment extends StatelessWidget {
-  const _MissingAttachment({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(24),
-    color: AppColors.softGray,
-    child: Column(
-      children: [
-        const Icon(Icons.broken_image_outlined, color: AppColors.textFaint),
-        const SizedBox(height: 8),
-        Text(name, textAlign: TextAlign.center),
-      ],
-    ),
-  );
-}
-
-class _AttachmentTile extends StatelessWidget {
-  const _AttachmentTile({
-    required this.name,
-    required this.mimeType,
-    required this.url,
-  });
-
-  final String name;
-  final String? mimeType;
-  final String? url;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: AppColors.softGray,
-    borderRadius: BorderRadius.circular(12),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap:
-          url == null || url!.isEmpty
-              ? null
-              : () => launchUrl(
-                Uri.parse(url!),
-                mode: LaunchMode.externalApplication,
-              ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Icon(
-              mimeType == 'application/pdf'
-                  ? Icons.picture_as_pdf_outlined
-                  : Icons.slideshow_outlined,
-              color: AppColors.coralDark,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const Icon(Icons.open_in_new, color: AppColors.textSecondary),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 TextStyle _blockTextStyle(NoteBlockType type) => switch (type) {
@@ -1444,21 +1272,15 @@ class _AddBlockButton extends StatelessWidget {
 
 /// Block picker (Figma 16): full-width sheet on mobile, inset on tablet,
 /// dialog on desktop, with the block types as two columns of tiles.
-Future<NoteBlockType?> _showBlockTypeSheet(
-  BuildContext context, {
-  required bool allowAttachments,
-}) {
+Future<NoteBlockType?> _showBlockTypeSheet(BuildContext context) {
   return showAppSheet<NoteBlockType>(
     context: context,
-    builder:
-        (context) => _BlockTypeSheet(allowAttachments: allowAttachments),
+    builder: (context) => const _BlockTypeSheet(),
   );
 }
 
 class _BlockTypeSheet extends StatelessWidget {
-  const _BlockTypeSheet({required this.allowAttachments});
-
-  final bool allowAttachments;
+  const _BlockTypeSheet();
 
   static const _choices = <(NoteBlockType, IconData, String, String)>[
     (NoteBlockType.paragraph, Icons.notes, '텍스트', '기본 설명을 작성합니다.'),
@@ -1473,8 +1295,7 @@ class _BlockTypeSheet extends StatelessWidget {
     (NoteBlockType.code, Icons.code, '코드', '코드 예제를 추가합니다.'),
     (NoteBlockType.quote, Icons.format_quote, '인용', '핵심 문장을 인용합니다.'),
     (NoteBlockType.callout, Icons.lightbulb_outline, '강조', '중요한 내용을 강조합니다.'),
-    (NoteBlockType.image, Icons.image_outlined, '이미지 업로드', 'JPG, PNG 등의 이미지를 올립니다.'),
-    (NoteBlockType.file, Icons.attach_file, 'PDF / PPT', '수업 자료 파일을 첨부합니다.'),
+    (NoteBlockType.image, Icons.image_outlined, '이미지 설명', '학습 이미지를 설명합니다.'),
     (
       NoteBlockType.quiz,
       Icons.quiz_outlined,
@@ -1535,9 +1356,6 @@ class _BlockTypeSheet extends StatelessWidget {
                 runSpacing: gap,
                 children: [
                   for (final (type, icon, label, description) in _choices)
-                    if (allowAttachments ||
-                        (type != NoteBlockType.image &&
-                            type != NoteBlockType.file))
                     SizedBox(
                       width: width,
                       child: _BlockTile(

@@ -226,7 +226,7 @@ service cloud.firestore {
             request.resource.data.noteId == noteId &&
             request.resource.data.type in [
               'heading', 'heading2', 'heading3', 'paragraph', 'code',
-              'image', 'file', 'quote', 'callout', 'quiz'
+              'image', 'quote', 'callout', 'quiz'
             ];
           allow delete: if isClassTutor(classId);
         }

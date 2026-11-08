@@ -1,16 +1,14 @@
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:tutoring/core/firebase/firebase_paths.dart';
 import 'package:tutoring/features/classes/data/dtos/class_member_dto.dart';
 import 'package:tutoring/features/classes/data/dtos/study_class_dto.dart';
 
 class ClassRemoteDataSource {
-  ClassRemoteDataSource(this._firestore, this._storage);
+  ClassRemoteDataSource(this._firestore);
 
   final FirebaseFirestore _firestore;
-  final FirebaseStorage _storage;
   final Random _random = Random.secure();
 
   CollectionReference<Map<String, dynamic>> get _classes =>
@@ -202,16 +200,7 @@ class ClassRemoteDataSource {
     ];
     await _deleteReferences(membershipReferences);
     await _deleteReferences(members.docs.map((item) => item.reference).toList());
-    await _deleteStorageFolder(_storage.ref('classes/$classId/note-assets'));
     await classReference.delete();
-  }
-
-  Future<void> _deleteStorageFolder(Reference reference) async {
-    final contents = await reference.listAll();
-    await Future.wait(contents.items.map((item) => item.delete()));
-    for (final prefix in contents.prefixes) {
-      await _deleteStorageFolder(prefix);
-    }
   }
 
   Future<void> _deleteReferences(
