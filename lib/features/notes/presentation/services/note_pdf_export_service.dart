@@ -26,7 +26,7 @@ class NotePdfExportService {
         header: (context) => pw.Padding(
           padding: const pw.EdgeInsets.only(bottom: 12),
           child: pw.Text(
-            '$classTitle · StudyTogether',
+            '$classTitle · Tugether',
             style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600),
           ),
         ),
@@ -93,7 +93,7 @@ class NotePdfExportService {
     final safeTitle = note.title.replaceAll(RegExp(r'[^a-zA-Z0-9가-힣_-]'), '_');
     await Printing.sharePdf(
       bytes: await document.save(),
-      filename: '${safeTitle.isEmpty ? 'StudyTogether_note' : safeTitle}.pdf',
+      filename: '${safeTitle.isEmpty ? 'Tugether_note' : safeTitle}.pdf',
     );
   }
 

@@ -82,4 +82,17 @@ class ClassActionController extends AsyncNotifier<void> {
     }
     return joined;
   }
+
+  Future<bool> deleteClass({
+    required String userId,
+    required String classId,
+  }) async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(
+      () => ref
+          .read(classRepositoryProvider)
+          .deleteClass(userId: userId, classId: classId),
+    );
+    return !state.hasError;
+  }
 }

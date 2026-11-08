@@ -65,7 +65,7 @@ service cloud.firestore {
           existsAfter(/databases/$(database)/documents/classes/$(classId));
         allow update: if isOwner(uid) &&
           request.resource.data.classId == classId;
-        allow delete: if isOwner(uid);
+        allow delete: if isOwner(uid) || isClassTutor(classId);
       }
 
       match /annotations/{annotationId} {

@@ -40,7 +40,7 @@ List<PolicySection> policySections(PolicyKind kind) => switch (kind) {
 const _privacy = <PolicySection>[
   PolicySection(
     '1. 수집하는 개인정보',
-    'StudyTogether는 서비스 제공에 필요한 최소한의 정보만 수집해요.\n'
+    'Tugether는 서비스 제공에 필요한 최소한의 정보만 수집해요.\n'
         '• 계정 정보: 이메일, 이름, 역할(튜터/튜티). Google 로그인을 쓰면 Google이 제공하는 '
         '프로필 사진 주소가 함께 저장될 수 있어요.\n'
         '• 학습 정보: 참여한 클래스, 노트에 남긴 메모·강조·북마크·필기, 퀴즈와 Quick Check 풀이 기록, '
@@ -77,7 +77,7 @@ const _privacy = <PolicySection>[
 const _terms = <PolicySection>[
   PolicySection(
     '1. 목적',
-    '이 약관은 StudyTogether(이하 "서비스")의 이용 조건과 이용자·운영자의 권리와 의무를 정해요.',
+    '이 약관은 Tugether(이하 "서비스")의 이용 조건과 이용자·운영자의 권리와 의무를 정해요.',
   ),
   PolicySection(
     '2. 계정',

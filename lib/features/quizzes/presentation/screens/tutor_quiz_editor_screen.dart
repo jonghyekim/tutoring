@@ -160,7 +160,6 @@ class _TutorQuizEditorScreenState extends ConsumerState<TutorQuizEditorScreen> {
         onPressed: () => _close(context, editor),
         icon: const Icon(Icons.close),
       ),
-      title: Text(editor.status == QuizStatus.published ? '게시된 퀴즈' : '퀴즈 초안'),
       actions: [
         if (compact)
           Padding(

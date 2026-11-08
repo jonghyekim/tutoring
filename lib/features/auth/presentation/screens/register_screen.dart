@@ -50,7 +50,7 @@ class StudyTogetherRegisterScreen extends ConsumerWidget {
         subtitleBuilder: (context, action) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(
-            'StudyTogether 시작하기',
+            'Tugether 시작하기',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
               color: AppColors.textPrimary,
             ),

@@ -43,7 +43,6 @@ class _NotesListScreenState extends ConsumerState<NotesListScreen> {
                 studyClass: loadedClass,
                 selected: ClassMenuItem.notes,
               ),
-      title: Text(loadedClass?.title ?? '학습 노트'),
       body: notes.when(
         loading: () => const _NotesLoading(),
         error: (_, _) => _NotesError(

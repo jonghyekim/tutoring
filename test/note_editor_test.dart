@@ -151,6 +151,33 @@ void main() {
     expect(controller.state.quickChecksByBlockId[blockId], isNotNull);
   });
 
+  test('mid-block slash command keeps prior content in its original block', () {
+    final repository = _FakeNoteRepository();
+    final controller = NoteEditorController(
+      repository: repository,
+      args: (classId: 'class-1', userId: 'tutor-1', noteId: null),
+    );
+    addTearDown(controller.dispose);
+
+    final originalId = controller.addBlock(NoteBlockType.paragraph);
+    controller.updateBlockContent(originalId, '기존 문단');
+    final newId = controller.splitBlock(
+      blockId: originalId,
+      leadingContent: '기존 문단',
+      trailingContent: 'print("hello")',
+      newType: NoteBlockType.code,
+    );
+
+    expect(controller.state.blocks, hasLength(2));
+    expect(controller.state.blocks.first.id, originalId);
+    expect(controller.state.blocks.first.type, NoteBlockType.paragraph);
+    expect(controller.state.blocks.first.content, '기존 문단');
+    expect(controller.state.blocks.last.id, newId);
+    expect(controller.state.blocks.last.type, NoteBlockType.code);
+    expect(controller.state.blocks.last.content, 'print("hello")');
+    expect(controller.state.blocks.map((block) => block.order), [0, 1]);
+  });
+
   test('linking a quiz question stores references without copying a block model', () {
     final repository = _FakeNoteRepository();
     final controller = NoteEditorController(

@@ -36,6 +36,7 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
   final _summaryController = TextEditingController();
   final _weekController = TextEditingController(text: '1');
   var _syncedLoadedNote = false;
+  String? _autofocusBlockId;
 
   @override
   void dispose() {
@@ -135,7 +136,6 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
         onPressed: () => _closeEditor(context, editor),
         icon: const Icon(Icons.close),
       ),
-      title: Text(editor.status == NoteStatus.published ? '게시된 노트' : '노트 초안'),
       actions: [
         if (compact)
           Padding(
@@ -155,7 +155,7 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
                     compact: compact,
                     children: [
                       _MetadataEditor(
-                        classTitle: studyClass?.title ?? 'StudyTogether',
+                        classTitle: studyClass?.title ?? 'Tugether',
                         titleController: _titleController,
                         summaryController: _summaryController,
                         weekController: _weekController,
@@ -194,6 +194,8 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
                                     .id],
                             isFirst: index == 0,
                             isLast: index == editor.blocks.length - 1,
+                            autofocus:
+                                _autofocusBlockId == editor.blocks[index].id,
                             onContentChanged:
                                 (value) => controller.updateBlockContent(
                                   editor.blocks[index].id,
@@ -209,6 +211,15 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
                                   editor.blocks[index].id,
                                   value,
                                 ),
+                            onSplitBlock: (type, leading, trailing) {
+                              final newBlockId = controller.splitBlock(
+                                blockId: editor.blocks[index].id,
+                                leadingContent: leading,
+                                trailingContent: trailing,
+                                newType: type,
+                              );
+                              setState(() => _autofocusBlockId = newBlockId);
+                            },
                             onSlashCommand: () => _showBlockTypeSheet(context),
                             onMoveUp:
                                 () => controller.moveBlock(
@@ -338,7 +349,7 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
     NoteEditorState editor,
   ) async {
     if (!editor.isDirty) {
-      context.pop();
+      _leaveEditor(context);
       return;
     }
     final close = await showDialog<bool>(
@@ -359,7 +370,15 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
             ],
           ),
     );
-    if (close == true && context.mounted) context.pop();
+    if (close == true && context.mounted) _leaveEditor(context);
+  }
+
+  void _leaveEditor(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+      return;
+    }
+    context.go(AppRoutes.tutorNotes(widget.classId));
   }
 
   Future<void> _showAddBlockSheet(
@@ -642,9 +661,11 @@ class _BlockEditor extends StatefulWidget {
     required this.quickCheck,
     required this.isFirst,
     required this.isLast,
+    required this.autofocus,
     required this.onContentChanged,
     required this.onLanguageChanged,
     required this.onTypeChanged,
+    required this.onSplitBlock,
     required this.onSlashCommand,
     required this.onMoveUp,
     required this.onMoveDown,
@@ -655,9 +676,16 @@ class _BlockEditor extends StatefulWidget {
   final QuickCheck? quickCheck;
   final bool isFirst;
   final bool isLast;
+  final bool autofocus;
   final ValueChanged<String> onContentChanged;
   final ValueChanged<String> onLanguageChanged;
   final ValueChanged<NoteBlockType> onTypeChanged;
+  final void Function(
+    NoteBlockType type,
+    String leadingContent,
+    String trailingContent,
+  )
+  onSplitBlock;
   final Future<NoteBlockType?> Function() onSlashCommand;
   final VoidCallback onMoveUp;
   final VoidCallback onMoveDown;
@@ -684,6 +712,11 @@ class _BlockEditorState extends State<_BlockEditor> {
         setState(() => _editing = false);
       }
     });
+    if (widget.autofocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _beginEditing();
+      });
+    }
   }
 
   @override
@@ -719,24 +752,68 @@ class _BlockEditorState extends State<_BlockEditor> {
 
   void _onChanged(String value) {
     widget.onContentChanged(value);
-    if ((value == '/' || value == '//') && !_openingSlashMenu) {
-      _openSlashMenu();
+    if (widget.block.type == NoteBlockType.code ||
+        widget.block.type == NoteBlockType.image) {
+      return;
+    }
+    if (_openingSlashMenu) return;
+
+    final selection = _controller.selection;
+    final cursor =
+        selection.isValid && selection.baseOffset >= 0
+            ? selection.baseOffset
+            : value.length;
+    if (cursor > value.length) return;
+    final beforeCursor = value.substring(0, cursor);
+
+    if (beforeCursor.endsWith('//')) {
+      _openSlashMenu(commandStart: cursor - 2, commandEnd: cursor);
+      return;
+    }
+    if (beforeCursor.endsWith('/') &&
+        (cursor == 1 || _isSlashBoundary(value[cursor - 2]))) {
+      _openSlashMenu(commandStart: cursor - 1, commandEnd: cursor);
     }
   }
 
-  Future<void> _openSlashMenu() async {
+  bool _isSlashBoundary(String character) =>
+      character == ' ' || character == '\n' || character == '\t';
+
+  Future<void> _openSlashMenu({int? commandStart, int? commandEnd}) async {
     _openingSlashMenu = true;
     final type = await widget.onSlashCommand();
     if (!mounted) return;
     _openingSlashMenu = false;
     if (type != null) {
-      _controller.clear();
-      widget.onContentChanged('');
+      if (commandStart != null &&
+          commandEnd != null &&
+          commandStart >= 0 &&
+          commandEnd <= _controller.text.length &&
+          commandStart < commandEnd) {
+        final text = _controller.text;
+        final leading = text.substring(0, commandStart);
+        final trailing = text.substring(commandEnd);
+        if (leading.trim().isNotEmpty) {
+          _controller.value = TextEditingValue(
+            text: leading,
+            selection: TextSelection.collapsed(offset: leading.length),
+          );
+          widget.onSplitBlock(type, leading, trailing);
+          return;
+        }
+        _controller.value = TextEditingValue(
+          text: trailing,
+          selection: const TextSelection.collapsed(offset: 0),
+        );
+        widget.onContentChanged(trailing);
+      }
       widget.onTypeChanged(type);
       setState(() => _editing = true);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focusNode.requestFocus();
+      if (mounted && widget.block.type != NoteBlockType.code) {
+        _focusNode.requestFocus();
+      }
     });
   }
 
@@ -1014,10 +1091,12 @@ class _CodeEditor extends StatelessWidget {
             key: ValueKey('${block.id}-language'),
             initialValue: block.language,
             onChanged: onLanguageChanged,
-            style: const TextStyle(color: AppColors.textFaint, fontSize: 12),
+            cursorColor: Colors.white70,
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
             decoration: const InputDecoration(
               hintText: 'language',
-              hintStyle: TextStyle(color: AppColors.textFaint),
+              hintStyle: TextStyle(color: Colors.white54),
+              filled: false,
               border: InputBorder.none,
               isDense: true,
             ),
@@ -1026,9 +1105,11 @@ class _CodeEditor extends StatelessWidget {
         TextFormField(
           key: ValueKey(block.id),
           initialValue: block.content,
+          autofocus: true,
           onChanged: onContentChanged,
           minLines: 4,
           maxLines: null,
+          cursorColor: Colors.white,
           style: const TextStyle(
             color: Colors.white,
             fontFamily: 'monospace',
@@ -1037,7 +1118,8 @@ class _CodeEditor extends StatelessWidget {
           ),
           decoration: const InputDecoration(
             hintText: '코드를 입력하세요.',
-            hintStyle: TextStyle(color: AppColors.textFaint),
+            hintStyle: TextStyle(color: Colors.white54),
+            filled: false,
             border: InputBorder.none,
           ),
         ),

@@ -35,7 +35,6 @@ class TutorNotesScreen extends ConsumerWidget {
                 studyClass: studyClass,
                 selected: ClassMenuItem.notes,
               ),
-      title: Text(studyClass?.title ?? '노트 관리'),
       body: notes.when(
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.coral),

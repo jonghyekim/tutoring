@@ -67,6 +67,10 @@ class FirebaseClassRepository implements ClassRepository {
       _remoteDataSource.leaveClass(userId: userId, classId: classId);
 
   @override
+  Future<void> deleteClass({required String userId, required String classId}) =>
+      _remoteDataSource.deleteClass(userId: userId, classId: classId);
+
+  @override
   Future<void> updateMemberName({
     required String userId,
     required String name,

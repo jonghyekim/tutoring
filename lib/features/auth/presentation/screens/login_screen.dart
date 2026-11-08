@@ -74,7 +74,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const _StudyTogetherLogo(),
                 const SizedBox(height: 20),
                 Text(
-                  'StudyTogether',
+                  'Tugether',
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
                 Text(
