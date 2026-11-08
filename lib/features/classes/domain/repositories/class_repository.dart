@@ -31,6 +31,10 @@ abstract interface class ClassRepository {
   /// the class member count change together.
   Future<void> leaveClass({required String userId, required String classId});
 
+  /// Deletes a class owned by [userId], including its shared class content and
+  /// every member's class-membership index.
+  Future<void> deleteClass({required String userId, required String classId});
+
   /// Rewrites the name snapshot kept in every class the user belongs to.
   Future<void> updateMemberName({required String userId, required String name});
 }

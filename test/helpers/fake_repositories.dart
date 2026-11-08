@@ -356,6 +356,15 @@ class FakeClassRepository implements ClassRepository {
   }
 
   @override
+  Future<void> deleteClass({
+    required String userId,
+    required String classId,
+  }) async {
+    classes.removeWhere((studyClass) => studyClass.id == classId);
+    log.add('classes.delete:$classId');
+  }
+
+  @override
   Future<StudyClass> joinClass({
     required String userId,
     required String userName,

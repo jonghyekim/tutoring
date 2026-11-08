@@ -164,6 +164,59 @@ class ClassRemoteDataSource {
     });
   }
 
+  Future<void> deleteClass({
+    required String userId,
+    required String classId,
+  }) async {
+    final classReference = _classes.doc(classId);
+    final classSnapshot = await classReference.get();
+    if (!classSnapshot.exists || classSnapshot.data()?['tutorId'] != userId) {
+      throw StateError('class-delete-not-allowed');
+    }
+
+    final members = await classReference.collection(FirebasePaths.members).get();
+    final notes = await classReference.collection(FirebasePaths.notes).get();
+    final quizzes = await classReference.collection(FirebasePaths.quizzes).get();
+    final notifications =
+        await classReference.collection(FirebasePaths.notifications).get();
+
+    final contentReferences = <DocumentReference<Map<String, dynamic>>>[];
+    for (final note in notes.docs) {
+      final blocks = await note.reference.collection(FirebasePaths.blocks).get();
+      contentReferences.addAll(blocks.docs.map((item) => item.reference));
+      contentReferences.add(note.reference);
+    }
+    for (final quiz in quizzes.docs) {
+      final questions =
+          await quiz.reference.collection(FirebasePaths.questions).get();
+      contentReferences.addAll(questions.docs.map((item) => item.reference));
+      contentReferences.add(quiz.reference);
+    }
+    contentReferences.addAll(notifications.docs.map((item) => item.reference));
+    await _deleteReferences(contentReferences);
+
+    final membershipReferences = <DocumentReference<Map<String, dynamic>>>[
+      for (final member in members.docs) _memberships(member.id).doc(classId),
+    ];
+    await _deleteReferences(membershipReferences);
+    await _deleteReferences(members.docs.map((item) => item.reference).toList());
+    await classReference.delete();
+  }
+
+  Future<void> _deleteReferences(
+    List<DocumentReference<Map<String, dynamic>>> references,
+  ) async {
+    const batchSize = 400;
+    for (var start = 0; start < references.length; start += batchSize) {
+      final batch = _firestore.batch();
+      final end = min(start + batchSize, references.length);
+      for (final reference in references.sublist(start, end)) {
+        batch.delete(reference);
+      }
+      await batch.commit();
+    }
+  }
+
   Future<void> updateMemberName({
     required String userId,
     required String name,
