@@ -272,6 +272,60 @@ class NoteEditorController extends StateNotifier<NoteEditorState> {
     _edit(state.copyWith(blocks: blocks, quickChecksByBlockId: quickChecks));
   }
 
+  String splitBlock({
+    required String blockId,
+    required String leadingContent,
+    required String trailingContent,
+    required NoteBlockType newType,
+  }) {
+    final index = state.blocks.indexWhere((block) => block.id == blockId);
+    if (index < 0) return blockId;
+
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final newBlockId = 'block-$stamp';
+    final isQuiz = newType == NoteBlockType.quiz;
+    final original = state.blocks[index];
+    final newBlock = NoteBlock(
+      id: newBlockId,
+      noteId: state.noteId ?? '',
+      type: newType,
+      order: index + 1,
+      content: trailingContent,
+      language: newType == NoteBlockType.code ? 'dart' : null,
+      quizId: isQuiz ? 'quiz-$stamp' : null,
+      questionId: isQuiz ? 'question-$stamp' : null,
+    );
+    final blocks = [...state.blocks];
+    blocks[index] = original.copyWith(content: leadingContent);
+    blocks.insert(index + 1, newBlock);
+
+    final quickChecks = {...state.quickChecksByBlockId};
+    if (isQuiz) {
+      final now = DateTime.now();
+      quickChecks[newBlockId] = QuickCheck(
+        quizId: newBlock.quizId!,
+        questionId: newBlock.questionId!,
+        classId: args.classId,
+        noteId: state.noteId ?? '',
+        title: 'Quick Check',
+        prompt: '',
+        options: const ['', '', '', ''],
+        correctOptionIndex: -1,
+        explanation: '',
+        createdBy: args.userId,
+        createdAt: now,
+        updatedAt: now,
+      );
+    }
+    _edit(
+      state.copyWith(
+        blocks: _normalize(blocks),
+        quickChecksByBlockId: quickChecks,
+      ),
+    );
+    return newBlockId;
+  }
+
   void updateCodeLanguage(String blockId, String language) {
     _edit(state.copyWith(
       blocks: state.blocks

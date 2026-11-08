@@ -36,6 +36,7 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
   final _summaryController = TextEditingController();
   final _weekController = TextEditingController(text: '1');
   var _syncedLoadedNote = false;
+  String? _autofocusBlockId;
 
   @override
   void dispose() {
@@ -194,6 +195,8 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
                                     .id],
                             isFirst: index == 0,
                             isLast: index == editor.blocks.length - 1,
+                            autofocus:
+                                _autofocusBlockId == editor.blocks[index].id,
                             onContentChanged:
                                 (value) => controller.updateBlockContent(
                                   editor.blocks[index].id,
@@ -209,6 +212,15 @@ class _TutorNoteEditorScreenState extends ConsumerState<TutorNoteEditorScreen> {
                                   editor.blocks[index].id,
                                   value,
                                 ),
+                            onSplitBlock: (type, leading, trailing) {
+                              final newBlockId = controller.splitBlock(
+                                blockId: editor.blocks[index].id,
+                                leadingContent: leading,
+                                trailingContent: trailing,
+                                newType: type,
+                              );
+                              setState(() => _autofocusBlockId = newBlockId);
+                            },
                             onSlashCommand: () => _showBlockTypeSheet(context),
                             onMoveUp:
                                 () => controller.moveBlock(
@@ -650,9 +662,11 @@ class _BlockEditor extends StatefulWidget {
     required this.quickCheck,
     required this.isFirst,
     required this.isLast,
+    required this.autofocus,
     required this.onContentChanged,
     required this.onLanguageChanged,
     required this.onTypeChanged,
+    required this.onSplitBlock,
     required this.onSlashCommand,
     required this.onMoveUp,
     required this.onMoveDown,
@@ -663,9 +677,16 @@ class _BlockEditor extends StatefulWidget {
   final QuickCheck? quickCheck;
   final bool isFirst;
   final bool isLast;
+  final bool autofocus;
   final ValueChanged<String> onContentChanged;
   final ValueChanged<String> onLanguageChanged;
   final ValueChanged<NoteBlockType> onTypeChanged;
+  final void Function(
+    NoteBlockType type,
+    String leadingContent,
+    String trailingContent,
+  )
+  onSplitBlock;
   final Future<NoteBlockType?> Function() onSlashCommand;
   final VoidCallback onMoveUp;
   final VoidCallback onMoveDown;
@@ -692,6 +713,11 @@ class _BlockEditorState extends State<_BlockEditor> {
         setState(() => _editing = false);
       }
     });
+    if (widget.autofocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _beginEditing();
+      });
+    }
   }
 
   @override
@@ -766,12 +792,21 @@ class _BlockEditorState extends State<_BlockEditor> {
           commandEnd <= _controller.text.length &&
           commandStart < commandEnd) {
         final text = _controller.text;
-        final updated = text.replaceRange(commandStart, commandEnd, '');
+        final leading = text.substring(0, commandStart);
+        final trailing = text.substring(commandEnd);
+        if (leading.trim().isNotEmpty) {
+          _controller.value = TextEditingValue(
+            text: leading,
+            selection: TextSelection.collapsed(offset: leading.length),
+          );
+          widget.onSplitBlock(type, leading, trailing);
+          return;
+        }
         _controller.value = TextEditingValue(
-          text: updated,
-          selection: TextSelection.collapsed(offset: commandStart),
+          text: trailing,
+          selection: const TextSelection.collapsed(offset: 0),
         );
-        widget.onContentChanged(updated);
+        widget.onContentChanged(trailing);
       }
       widget.onTypeChanged(type);
       setState(() => _editing = true);
