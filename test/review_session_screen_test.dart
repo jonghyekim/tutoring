@@ -92,4 +92,23 @@ void main() {
     expect(find.text('복습할 문제가 없어요.'), findsOneWidget);
     expect(find.text('정답 확인'), findsNothing);
   });
+
+  testWidgets('recovering every review item shoots confetti', (tester) async {
+    await tester.pumpAtSize(app(), TestScreenSizes.phone);
+
+    await check(tester, 'data.get(key)');
+    await tester.tap(find.text('다음 복습'));
+    await tester.pump();
+
+    await check(tester, 'data.get(key)');
+    await tester.tap(find.text('결과 보기'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('모든 오답 복구 완료!'), findsOneWidget);
+    expect(find.text('복습을 마쳤어요.'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('confetti_canvas')), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }

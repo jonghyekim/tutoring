@@ -44,21 +44,33 @@ class QuizFeedbackCard extends StatelessWidget {
   final VoidCallback? onRelatedNote;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(24),
-    decoration: BoxDecoration(
-      color: AppColors.surface,
-      border: Border.all(color: AppColors.border),
-      borderRadius: BorderRadius.circular(16),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x0A211B19),
-          offset: Offset(0, 2),
-          blurRadius: 12,
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween<double>(begin: 0.0, end: 1.0),
+    duration: const Duration(milliseconds: 240),
+    curve: Curves.easeOutCubic,
+    builder:
+        (context, value, child) => Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, (1 - value) * 12),
+            child: child,
+          ),
         ),
-      ],
-    ),
-    child: Column(
+    child: Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A211B19),
+            offset: Offset(0, 2),
+            blurRadius: 12,
+          ),
+        ],
+      ),
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
@@ -193,6 +205,7 @@ class QuizFeedbackCard extends StatelessWidget {
           ),
         ],
       ],
+    ),
     ),
   );
 }

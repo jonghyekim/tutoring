@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,7 +8,9 @@ import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
 import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
+import 'package:tutoring/core/widgets/confetti_overlay.dart';
 import 'package:tutoring/core/widgets/primary_button.dart';
+import 'package:tutoring/core/widgets/rain_drop_overlay.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_session_controller.dart';
 import 'package:tutoring/features/quizzes/presentation/widgets/quiz_question_card.dart';
@@ -185,7 +189,7 @@ class _BackButton extends StatelessWidget {
 }
 
 /// End-of-session summary before returning to the list.
-class _Summary extends StatelessWidget {
+class _Summary extends StatefulWidget {
   const _Summary({
     required this.total,
     required this.recovered,
@@ -197,62 +201,166 @@ class _Summary extends StatelessWidget {
   final VoidCallback onList;
 
   @override
+  State<_Summary> createState() => _SummaryState();
+}
+
+class _SummaryState extends State<_Summary> {
+  final ConfettiController _confettiController = ConfettiController();
+  final RainDropController _rainController = RainDropController();
+  int _shakeReplayCount = 0;
+
+  @override
+  void dispose() {
+    _confettiController.dispose();
+    _rainController.dispose();
+    super.dispose();
+  }
+
+  void _replayFailedEffect() {
+    setState(() => _shakeReplayCount += 1);
+    _rainController.play();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final remaining = total - recovered;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppLayout.horizontalPadding),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircleAvatar(
-                radius: 34,
-                backgroundColor:
-                    remaining == 0 ? AppColors.sage : AppColors.coralSoft,
-                child: Icon(
-                  remaining == 0 ? Icons.check : Icons.replay,
-                  size: 34,
-                  color:
-                      remaining == 0 ? AppColors.sageDark : AppColors.coralDark,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              const Text(
-                '복습을 마쳤어요.',
-                style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                '$total문제 중 $recovered문제를 다시 확인했어요.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 16,
-                ),
-              ),
-              if (remaining > 0) ...[
-                const SizedBox(height: 6),
-                Text(
-                  '$remaining문제는 복습 목록에 남아 있어요.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: AppColors.coralDark,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
+    final remaining = widget.total - widget.recovered;
+    final isPerfect = widget.total > 0 && remaining == 0;
+    final isFailed = widget.total > 0 && remaining * 2 >= widget.total;
+
+    final Widget avatar = GestureDetector(
+      onTap:
+          isPerfect
+              ? _confettiController.play
+              : isFailed
+              ? _replayFailedEffect
+              : null,
+      child: CircleAvatar(
+        radius: 36,
+        backgroundColor:
+            isPerfect
+                ? AppColors.yellow
+                : isFailed
+                ? const Color(0xFFE8EFF7)
+                : AppColors.coralSoft,
+        child: Icon(
+          isPerfect
+              ? Icons.emoji_events_rounded
+              : isFailed
+              ? Icons.cloudy_snowing
+              : Icons.replay,
+          size: 36,
+          color:
+              isPerfect
+                  ? AppColors.homeBrown
+                  : isFailed
+                  ? const Color(0xFF4F6F92)
+                  : AppColors.coralDark,
+        ),
+      ),
+    );
+
+    final Widget animatedAvatar =
+        isFailed
+            ? TweenAnimationBuilder<double>(
+              key: ValueKey<int>(_shakeReplayCount),
+              tween: Tween<double>(begin: 0.0, end: 1.0),
+              duration: const Duration(milliseconds: 680),
+              curve: Curves.easeOut,
+              builder: (context, t, child) {
+                final dx = math.sin(t * math.pi * 5) * (1 - t) * 10.0;
+                return Transform.translate(offset: Offset(dx, 0), child: child);
+              },
+              child: avatar,
+            )
+            : TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0.4, end: 1.0),
+              duration: Duration(milliseconds: isPerfect ? 720 : 380),
+              curve: isPerfect ? Curves.elasticOut : Curves.easeOutBack,
+              builder:
+                  (context, scale, child) =>
+                      Transform.scale(scale: scale, child: child),
+              child: avatar,
+            );
+
+    return ConfettiOverlay(
+      active: isPerfect,
+      controller: _confettiController,
+      child: RainDropOverlay(
+        active: isFailed,
+        controller: _rainController,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppLayout.horizontalPadding),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  animatedAvatar,
+                  if (isPerfect || isFailed) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color:
+                            isPerfect
+                                ? AppColors.sage
+                                : const Color(0xFFE8EFF7),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        isPerfect ? '모든 오답 복구 완료!' : '한 번 더 복습해봐요',
+                        style: TextStyle(
+                          color:
+                              isPerfect
+                                  ? AppColors.homeSageDark
+                                  : const Color(0xFF4F6F92),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.lg),
+                  const Text(
+                    '복습을 마쳤어요.',
+                    style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
                   ),
-                ),
-              ],
-              const SizedBox(height: 26),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: onList,
-                  child: const Text('복습 목록으로'),
-                ),
+                  const SizedBox(height: 10),
+                  Text(
+                    '${widget.total}문제 중 ${widget.recovered}문제를 다시 확인했어요.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 16,
+                    ),
+                  ),
+                  if (remaining > 0) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      '$remaining문제는 복습 목록에 남아 있어요.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AppColors.coralDark,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 26),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: widget.onList,
+                      child: const Text('복습 목록으로'),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

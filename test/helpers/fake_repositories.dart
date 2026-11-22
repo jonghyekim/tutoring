@@ -600,6 +600,13 @@ class FakeQuizAttemptRepository implements QuizAttemptRepository {
   final List<String> log;
 
   @override
+  Future<String> createAttempt(QuizAttempt attempt) async {
+    attempts.add(attempt);
+    log.add('attempts.create:${attempt.quizId}');
+    return 'attempt-${attempts.length}';
+  }
+
+  @override
   Future<void> deleteAllForUser(String userId) async {
     log.add('attempts.deleteAll');
   }

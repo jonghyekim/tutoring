@@ -22,11 +22,17 @@ class QuizSessionProgressBar extends StatelessWidget
   Size get preferredSize => const Size.fromHeight(4);
 
   @override
-  Widget build(BuildContext context) => LinearProgressIndicator(
-    value: value,
-    minHeight: 4,
-    color: AppColors.coral,
-    backgroundColor: AppColors.coralSoft,
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween<double>(end: value),
+    duration: const Duration(milliseconds: 280),
+    curve: Curves.easeOutCubic,
+    builder:
+        (context, animatedValue, _) => LinearProgressIndicator(
+          value: animatedValue,
+          minHeight: 4,
+          color: AppColors.coral,
+          backgroundColor: AppColors.coralSoft,
+        ),
   );
 }
 

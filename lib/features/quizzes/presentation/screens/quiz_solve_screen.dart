@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,7 +8,9 @@ import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
 import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
+import 'package:tutoring/core/widgets/confetti_overlay.dart';
 import 'package:tutoring/core/widgets/primary_button.dart';
+import 'package:tutoring/core/widgets/rain_drop_overlay.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_session_controller.dart';
 import 'package:tutoring/features/quizzes/presentation/widgets/quiz_session_widgets.dart';
@@ -82,6 +86,7 @@ class QuizSolveScreen extends ConsumerWidget {
                 correctCount: session.correctCount,
                 totalQuestions: session.questions.length,
                 onList: () => context.go(AppRoutes.tuteeQuizzes(classId)),
+                onReview: () => context.push(AppRoutes.classReview(classId)),
                 onRelatedNote:
                     completionTarget == null
                         ? null
@@ -223,69 +228,265 @@ class _ReviewNoteButton extends StatelessWidget {
   }
 }
 
-class _Completion extends StatelessWidget {
+class _Completion extends StatefulWidget {
   const _Completion({
     required this.correctCount,
     required this.totalQuestions,
     required this.onList,
+    required this.onReview,
     required this.onRelatedNote,
   });
 
   final int correctCount;
   final int totalQuestions;
   final VoidCallback onList;
+  final VoidCallback onReview;
   final VoidCallback? onRelatedNote;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(AppLayout.horizontalPadding),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const CircleAvatar(
-              radius: 34,
-              backgroundColor: AppColors.sage,
-              child: Icon(Icons.check, size: 34, color: AppColors.sageDark),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              '퀴즈를 완료했어요.',
-              style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              '$totalQuestions문제 중 $correctCount문제를 이해했어요.',
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 16,
-              ),
-            ),
-            const SizedBox(height: 26),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: onList,
-                child: const Text('퀴즈 목록으로'),
-              ),
-            ),
-            if (onRelatedNote != null) ...[
-              const SizedBox(height: 9),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: onRelatedNote,
-                  child: const Text('관련 노트 보기'),
-                ),
-              ),
-            ],
-          ],
+  State<_Completion> createState() => _CompletionState();
+}
+
+class _CompletionState extends State<_Completion> {
+  final ConfettiController _confettiController = ConfettiController();
+  final RainDropController _rainController = RainDropController();
+  int _shakeReplayCount = 0;
+
+  bool get _isPerfect =>
+      widget.totalQuestions > 0 &&
+      widget.correctCount == widget.totalQuestions;
+
+  /// True when the learner missed half or more of the questions.
+  bool get _isFailed =>
+      widget.totalQuestions > 0 &&
+      (widget.totalQuestions - widget.correctCount) * 2 >=
+          widget.totalQuestions;
+
+  @override
+  void dispose() {
+    _confettiController.dispose();
+    _rainController.dispose();
+    super.dispose();
+  }
+
+  void _replayFailedEffect() {
+    setState(() => _shakeReplayCount += 1);
+    _rainController.play();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isPerfect = _isPerfect;
+    final isFailed = _isFailed;
+
+    final Color badgeBg =
+        isPerfect
+            ? AppColors.yellow
+            : isFailed
+            ? const Color(0xFFE8EFF7)
+            : AppColors.sage;
+    final Color badgeFg =
+        isPerfect
+            ? AppColors.homeBrown
+            : isFailed
+            ? const Color(0xFF4F6F92)
+            : AppColors.sageDark;
+    final IconData badgeIcon =
+        isPerfect
+            ? Icons.emoji_events_rounded
+            : isFailed
+            ? Icons.cloudy_snowing
+            : Icons.check;
+
+    final Widget badgeCircle = Tooltip(
+      message:
+          isPerfect
+              ? '축하 폭죽 다시 쏘기'
+              : isFailed
+              ? '효과 다시 보기'
+              : '퀴즈 완료',
+      child: GestureDetector(
+        onTap:
+            isPerfect
+                ? _confettiController.play
+                : isFailed
+                ? _replayFailedEffect
+                : null,
+        child: Container(
+          width: 80,
+          height: 80,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: badgeBg,
+            boxShadow:
+                isPerfect
+                    ? const [
+                      BoxShadow(
+                        color: Color(0x40EE8A68),
+                        blurRadius: 24,
+                        spreadRadius: 2,
+                      ),
+                    ]
+                    : isFailed
+                    ? const [
+                      BoxShadow(
+                        color: Color(0x2E6B8FB8),
+                        blurRadius: 20,
+                        spreadRadius: 1,
+                      ),
+                    ]
+                    : null,
+          ),
+          child: Icon(
+            badgeIcon,
+            size: isPerfect || isFailed ? 40 : 34,
+            color: badgeFg,
+          ),
         ),
       ),
-    ),
-  );
+    );
+
+    final Widget animatedBadge =
+        isFailed
+            ? TweenAnimationBuilder<double>(
+              key: ValueKey<int>(_shakeReplayCount),
+              tween: Tween<double>(begin: 0.0, end: 1.0),
+              duration: const Duration(milliseconds: 680),
+              curve: Curves.easeOut,
+              builder: (context, t, child) {
+                final dx = math.sin(t * math.pi * 5) * (1 - t) * 10.0;
+                return Transform.translate(offset: Offset(dx, 0), child: child);
+              },
+              child: badgeCircle,
+            )
+            : TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0.4, end: 1.0),
+              duration: Duration(milliseconds: isPerfect ? 720 : 380),
+              curve: isPerfect ? Curves.elasticOut : Curves.easeOutBack,
+              builder:
+                  (context, scale, child) =>
+                      Transform.scale(scale: scale, child: child),
+              child: badgeCircle,
+            );
+
+    final String title =
+        isPerfect
+            ? '완벽해요! 만점이에요!'
+            : isFailed
+            ? '조금 아쉬워요! 다시 도전해볼까요?'
+            : '퀴즈를 완료했어요.';
+
+    final String subtitle =
+        isPerfect
+            ? '${widget.totalQuestions}문제를 모두 정확히 이해했어요.'
+            : isFailed
+            ? '${widget.totalQuestions}문제 중 ${widget.correctCount}문제를 이해했어요.\n틀린 문제는 오답 노트에 담아뒀어요.'
+            : '${widget.totalQuestions}문제 중 ${widget.correctCount}문제를 이해했어요.';
+
+    return ConfettiOverlay(
+      active: isPerfect,
+      controller: _confettiController,
+      child: RainDropOverlay(
+        active: isFailed,
+        controller: _rainController,
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppLayout.horizontalPadding),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  animatedBadge,
+                  if (isPerfect || isFailed) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color:
+                            isPerfect
+                                ? AppColors.coralSoft
+                                : const Color(0xFFE8EFF7),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        isPerfect ? '만점 달성!' : '복습이 필요해요',
+                        style: TextStyle(
+                          color:
+                              isPerfect
+                                  ? AppColors.coralDark
+                                  : const Color(0xFF4F6F92),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 25,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    subtitle,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 16,
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  if (isFailed) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: widget.onReview,
+                        child: const Text('오답 노트 보러가기'),
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: widget.onList,
+                        child: const Text('퀴즈 목록으로'),
+                      ),
+                    ),
+                  ] else
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: widget.onList,
+                        child: const Text('퀴즈 목록으로'),
+                      ),
+                    ),
+                  if (widget.onRelatedNote != null) ...[
+                    const SizedBox(height: 9),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: widget.onRelatedNote,
+                        child: const Text('관련 노트 보기'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _LoadError extends StatelessWidget {
