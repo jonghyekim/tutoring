@@ -35,6 +35,7 @@ Future<bool> _hasRole(Ref ref, String uid) async {
 }
 
 final appRouterProvider = Provider<GoRouter>((ref) {
+  GoRouter.optionURLReflectsImperativeAPIs = true;
   final router = GoRouter(
     initialLocation: AppRoutes.onboarding,
     redirect: (context, state) async {

@@ -364,9 +364,17 @@ class _TutorQuizEditorScreenState extends ConsumerState<TutorQuizEditorScreen> {
     ).showSnackBar(const SnackBar(content: Text('퀴즈를 초안으로 돌렸어요.')));
   }
 
+  void _leave(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.tutorQuizzes(widget.classId));
+    }
+  }
+
   Future<void> _close(BuildContext context, QuizEditorState editor) async {
     if (!editor.isDirty) {
-      context.pop();
+      _leave(context);
       return;
     }
     final discard = await showDialog<bool>(
@@ -387,7 +395,7 @@ class _TutorQuizEditorScreenState extends ConsumerState<TutorQuizEditorScreen> {
             ],
           ),
     );
-    if (discard == true && context.mounted) context.pop();
+    if (discard == true && context.mounted) _leave(context);
   }
 }
 

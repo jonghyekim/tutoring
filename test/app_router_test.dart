@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:tutoring/core/router/app_router.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_theme.dart';
@@ -9,6 +10,7 @@ import 'package:tutoring/features/auth/domain/entities/user_role.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/auth/presentation/screens/login_screen.dart';
 import 'package:tutoring/features/auth/presentation/screens/role_selection_screen.dart';
+import 'package:tutoring/features/classes/presentation/screens/discover_classes_screen.dart';
 import 'package:tutoring/features/home/presentation/home_screen.dart';
 
 import 'helpers/fake_repositories.dart';
@@ -88,5 +90,30 @@ void main() {
     await _go(tester, AppRoutes.home);
 
     expect(find.byType(LoginScreen), findsOneWidget);
+  });
+
+  testWidgets('pushing a route reflects its path in the URL bar', (
+    tester,
+  ) async {
+    await tester.pumpAtSize(
+      _app(signedInOverrides(user: tuteeUser, role: UserRole.tutee)),
+      TestScreenSizes.desktop,
+    );
+    await _go(tester, AppRoutes.home);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    );
+    final router = container.read(appRouterProvider);
+    expect(GoRouter.optionURLReflectsImperativeAPIs, isTrue);
+
+    router.push(AppRoutes.discover);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DiscoverClassesScreen), findsOneWidget);
+    expect(
+      router.routeInformationProvider.value.uri.path,
+      AppRoutes.discover,
+    );
   });
 }

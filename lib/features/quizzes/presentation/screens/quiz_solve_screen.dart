@@ -79,7 +79,7 @@ class QuizSolveScreen extends ConsumerWidget {
               : session.errorMessage != null && session.questions.isEmpty
               ? _LoadError(
                 message: session.errorMessage!,
-                onExit: () => context.pop(),
+                onExit: () => _leave(context),
               )
               : session.isComplete
               ? _Completion(
@@ -157,9 +157,17 @@ class QuizSolveScreen extends ConsumerWidget {
     return null;
   }
 
+  void _leave(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRoutes.tuteeQuizzes(classId));
+    }
+  }
+
   Future<void> _close(BuildContext context, QuizSessionState session) async {
     if (session.answers.isEmpty || session.isComplete) {
-      context.pop();
+      _leave(context);
       return;
     }
     final close = await showDialog<bool>(
@@ -180,7 +188,7 @@ class QuizSolveScreen extends ConsumerWidget {
             ],
           ),
     );
-    if (close == true && context.mounted) context.pop();
+    if (close == true && context.mounted) _leave(context);
   }
 }
 
