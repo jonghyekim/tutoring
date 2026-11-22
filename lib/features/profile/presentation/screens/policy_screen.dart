@@ -30,36 +30,6 @@ class PolicyScreen extends StatelessWidget {
               ? const Center(child: Text('문서를 찾을 수 없어요.'))
               : AppPageBody(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: AppColors.coralSoft,
-                      border: Border.all(color: AppColors.homePeach),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          size: 16,
-                          color: AppColors.coralDark,
-                        ),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            policyDraftNotice,
-                            style: TextStyle(
-                              color: AppColors.homeBrown,
-                              fontSize: 13,
-                              height: 1.5,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
                   Text(
                     kind.title,
                     style: const TextStyle(

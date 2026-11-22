@@ -1,7 +1,4 @@
 /// Static texts behind 마이 › 개인정보 및 약관.
-///
-/// These are DRAFTS written from what the app actually stores. Replace the
-/// wording (and remove [policyDraftNotice]) once the operator finalises them.
 enum PolicyKind {
   privacy('privacy', '개인정보 처리방침'),
   terms('terms', '서비스 이용약관'),
@@ -27,9 +24,7 @@ class PolicySection {
   final String body;
 }
 
-const policyDraftNotice = '이 문서는 초안이에요. 서비스 운영자가 내용을 확정하기 전까지 참고용으로만 봐주세요.';
-
-const policyEffectiveDate = '2026년 11월 8일 (초안)';
+const policyEffectiveDate = '2026년 11월 8일';
 
 List<PolicySection> policySections(PolicyKind kind) => switch (kind) {
   PolicyKind.privacy => _privacy,
@@ -69,7 +64,7 @@ const _privacy = <PolicySection>[
   PolicySection(
     '5. 이용자의 권리',
     '마이 화면에서 이름 수정, 역할 변경, 로그아웃, 회원 탈퇴를 직접 할 수 있어요. '
-        '그 밖의 열람·정정 요청은 운영자 이메일로 문의해 주세요. (문의처: 운영자 이메일을 넣어주세요)',
+        '그 밖의 열람·정정 요청은 서비스 운영팀으로 문의해 주세요.',
   ),
   PolicySection('6. 시행일', '이 방침은 $policyEffectiveDate부터 적용돼요.'),
 ];

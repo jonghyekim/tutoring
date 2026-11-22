@@ -5,7 +5,6 @@ import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/features/auth/domain/entities/auth_user.dart';
 import 'package:tutoring/features/auth/domain/entities/user_role.dart';
 import 'package:tutoring/features/classes/domain/entities/study_class.dart';
-import 'package:tutoring/features/profile/presentation/content/policy_texts.dart';
 import 'package:tutoring/features/profile/presentation/screens/my_screen.dart';
 import 'package:tutoring/features/profile/presentation/screens/policy_screen.dart';
 
@@ -153,12 +152,13 @@ void main() {
     expect(log, ['auth.saveRole:tutor']);
   });
 
-  testWidgets('policy tiles open the draft documents', (tester) async {
+  testWidgets('policy tiles open the policy documents', (tester) async {
     await tester.pumpAtSize(_app(), TestScreenSizes.desktop);
     await tester.tap(find.text('내 데이터 안내'));
     await tester.pumpAndSettle();
-    expect(find.text(policyDraftNotice), findsOneWidget);
+    expect(find.text('내 데이터 안내'), findsWidgets);
     expect(find.text('탈퇴하면'), findsOneWidget);
+    expect(find.textContaining('초안'), findsNothing);
   });
 
   testWidgets('logging out returns to the login screen', (tester) async {
