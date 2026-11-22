@@ -7,6 +7,7 @@ import 'package:tutoring/features/auth/presentation/screens/onboarding_screen.da
 import 'package:tutoring/features/auth/presentation/screens/register_screen.dart';
 import 'package:tutoring/features/auth/presentation/screens/role_selection_screen.dart';
 import 'package:tutoring/features/classes/presentation/screens/class_home_screen.dart';
+import 'package:tutoring/features/classes/presentation/screens/discover_classes_screen.dart';
 import 'package:tutoring/features/home/presentation/home_screen.dart';
 import 'package:tutoring/features/profile/presentation/screens/my_screen.dart';
 import 'package:tutoring/features/profile/presentation/screens/policy_screen.dart';
@@ -41,6 +42,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final user = authState.asData?.value;
       final protected =
           state.matchedLocation == AppRoutes.home ||
+          state.matchedLocation == AppRoutes.discover ||
           state.matchedLocation == AppRoutes.roleSelection ||
           state.matchedLocation.startsWith('/classes/') ||
           state.matchedLocation.startsWith('/my');
@@ -69,6 +71,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const RoleSelectionScreen(),
       ),
       GoRoute(path: AppRoutes.home, builder: (_, _) => const HomeScreen()),
+      GoRoute(
+        path: AppRoutes.discover,
+        builder: (_, _) => const DiscoverClassesScreen(),
+      ),
       GoRoute(path: AppRoutes.my, builder: (_, _) => const MyScreen()),
       GoRoute(
         path: AppRoutes.policyPath,

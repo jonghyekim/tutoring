@@ -27,6 +27,10 @@ GoRouter _router() => GoRouter(
   initialLocation: AppRoutes.home,
   routes: [
     GoRoute(path: AppRoutes.home, builder: (_, _) => const HomeScreen()),
+    GoRoute(
+      path: AppRoutes.discover,
+      builder: (_, _) => const _Stub('discover page'),
+    ),
     GoRoute(path: AppRoutes.my, builder: (_, _) => const _Stub('my page')),
     GoRoute(
       path: AppRoutes.classPath,
@@ -240,5 +244,17 @@ void main() {
       TestScreenSizes.desktop,
     );
     expect(find.text('1'), findsNothing);
+  });
+
+  testWidgets('discover card opens the study discovery route', (tester) async {
+    await tester.pumpAtSize(_app(), TestScreenSizes.desktop);
+    await tester.scrollUntilVisible(
+      find.text('새로운 스터디 찾기'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('새로운 스터디 찾기'));
+    await _settle(tester);
+    expect(find.text('discover page'), findsOneWidget);
   });
 }

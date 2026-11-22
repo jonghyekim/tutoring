@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:tutoring/core/firebase/firebase_paths.dart';
 import 'package:tutoring/features/classes/data/dtos/class_member_dto.dart';
 import 'package:tutoring/features/classes/data/dtos/study_class_dto.dart';
+import 'package:tutoring/features/classes/domain/entities/study_class.dart';
 
 class ClassRemoteDataSource {
   ClassRemoteDataSource(this._firestore);
@@ -23,6 +24,17 @@ class ClassRemoteDataSource {
   Stream<List<StudyClassDto>> watchMyClasses(String uid) {
     return _memberships(uid)
         .orderBy('joinedAt', descending: true)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .map(StudyClassDto.fromFirestore)
+              .toList(growable: false),
+        );
+  }
+
+  Stream<List<StudyClassDto>> watchAllClasses() {
+    return _classes
+        .orderBy('createdAt', descending: true)
         .snapshots()
         .map(
           (snapshot) => snapshot.docs
@@ -56,13 +68,18 @@ class ClassRemoteDataSource {
     required String userId,
     required String tutorName,
     required String title,
+    String category = StudyClassCategories.defaultCategory,
     required String description,
   }) async {
     final reference = _classes.doc();
+    final normalizedCategory = category.trim();
     final dto = StudyClassDto(
       id: reference.id,
       title: title.trim(),
-      category: 'STUDY',
+      category:
+          normalizedCategory.isEmpty
+              ? StudyClassCategories.defaultCategory
+              : normalizedCategory,
       description: description.trim(),
       tutorId: userId,
       tutorName: tutorName.trim().isEmpty ? 'Tutor' : tutorName.trim(),

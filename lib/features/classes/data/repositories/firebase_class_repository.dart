@@ -16,6 +16,13 @@ class FirebaseClassRepository implements ClassRepository {
       );
 
   @override
+  Stream<List<StudyClass>> watchAllClasses() => _remoteDataSource
+      .watchAllClasses()
+      .map(
+        (items) => items.map((item) => item.toDomain()).toList(growable: false),
+      );
+
+  @override
   Stream<StudyClass?> watchClass(String classId) =>
       _remoteDataSource.watchClass(classId).map((item) => item?.toDomain());
 
@@ -31,12 +38,14 @@ class FirebaseClassRepository implements ClassRepository {
     required String userId,
     required String tutorName,
     required String title,
+    String category = StudyClassCategories.defaultCategory,
     required String description,
   }) async =>
       (await _remoteDataSource.createClass(
         userId: userId,
         tutorName: tutorName,
         title: title,
+        category: category,
         description: description,
       )).toDomain();
 

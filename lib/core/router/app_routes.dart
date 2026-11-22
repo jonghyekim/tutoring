@@ -4,6 +4,7 @@ abstract final class AppRoutes {
   static const register = '/register';
   static const roleSelection = '/role-selection';
   static const home = '/home';
+  static const discover = '/discover';
   static const my = '/my';
   static const policyPath = '/my/policy/:kind';
   static const classPath = '/classes/:classId';

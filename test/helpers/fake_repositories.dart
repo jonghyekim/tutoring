@@ -54,19 +54,28 @@ UserProfile profileFor(AuthUser user, UserRole role) => UserProfile(
   createdAt: testDate,
 );
 
-StudyClass sampleClass({String id = 'class-1', String title = '파이썬 기초 스터디'}) =>
-    StudyClass(
-      id: id,
-      title: title,
-      category: '프로그래밍',
-      description: '매주 한 주제씩 차근차근 배워요. 질문은 언제든 환영이에요.',
-      tutorId: tutorUser.uid,
-      tutorName: '김튜터',
-      inviteCode: 'ABCD1234',
-      memberCount: 5,
-      noteCount: 3,
-      createdAt: testDate,
-    );
+StudyClass sampleClass({
+  String id = 'class-1',
+  String title = '파이썬 기초 스터디',
+  String category = '프로그래밍',
+  String description = '매주 한 주제씩 차근차근 배워요. 질문은 언제든 환영이에요.',
+  String tutorName = '김튜터',
+  String inviteCode = 'ABCD1234',
+  int memberCount = 5,
+  int noteCount = 3,
+  DateTime? createdAt,
+}) => StudyClass(
+  id: id,
+  title: title,
+  category: category,
+  description: description,
+  tutorId: tutorUser.uid,
+  tutorName: tutorName,
+  inviteCode: inviteCode,
+  memberCount: memberCount,
+  noteCount: noteCount,
+  createdAt: createdAt ?? testDate,
+);
 
 StudyNote sampleNote({
   required String id,
@@ -331,14 +340,44 @@ List<ClassMember> sampleMembers() => [
 class FakeClassRepository implements ClassRepository {
   FakeClassRepository(
     this.classes, {
+    List<StudyClass>? allClasses,
     List<ClassMember>? members,
     List<String>? log,
-  }) : members = members ?? sampleMembers(),
+  }) : allClasses = allClasses ?? classes,
+       members = members ?? sampleMembers(),
        log = log ?? [];
 
   final List<StudyClass> classes;
+  final List<StudyClass> allClasses;
   final List<ClassMember> members;
   final List<String> log;
+  int _nextId = 1;
+
+  @override
+  Future<StudyClass> createClass({
+    required String userId,
+    required String tutorName,
+    required String title,
+    String category = StudyClassCategories.defaultCategory,
+    required String description,
+  }) async {
+    final created = StudyClass(
+      id: 'created-${_nextId++}',
+      title: title.trim(),
+      category: category.trim().isEmpty
+          ? StudyClassCategories.defaultCategory
+          : category.trim(),
+      description: description.trim(),
+      tutorId: userId,
+      tutorName: tutorName,
+      inviteCode: 'STUDY-NEW$_nextId',
+      memberCount: 1,
+      noteCount: 0,
+      createdAt: testDate,
+    );
+    log.add('classes.create:${created.title}:${created.category}');
+    return created;
+  }
 
   @override
   Future<List<StudyClass>> getMyClasses(String userId) async => classes;
@@ -370,7 +409,7 @@ class FakeClassRepository implements ClassRepository {
     required String userName,
     required String inviteCode,
   }) async {
-    final match = classes.where((c) => c.inviteCode == inviteCode);
+    final match = allClasses.where((c) => c.inviteCode == inviteCode);
     if (match.isEmpty) throw StateError('invite-code-not-found');
     log.add('classes.join:${match.first.id}');
     return match.first;
@@ -393,8 +432,11 @@ class FakeClassRepository implements ClassRepository {
       Stream.value(classes);
 
   @override
+  Stream<List<StudyClass>> watchAllClasses() => Stream.value(allClasses);
+
+  @override
   Stream<StudyClass?> watchClass(String classId) => Stream.value(
-    classes.cast<StudyClass?>().firstWhere(
+    allClasses.cast<StudyClass?>().firstWhere(
       (item) => item!.id == classId,
       orElse: () => null,
     ),
@@ -854,6 +896,7 @@ List<Override> signedInOverrides({
   UserRole role = UserRole.tutee,
   UserProfile? profile,
   List<StudyClass>? classes,
+  List<StudyClass>? allClasses,
   List<ClassMember>? members,
   List<StudyNote>? notes,
   List<NoteBlock>? blocks,
@@ -883,7 +926,12 @@ List<Override> signedInOverrides({
     ),
   ),
   classRepositoryProvider.overrideWithValue(
-    FakeClassRepository(classes ?? [sampleClass()], members: members, log: log),
+    FakeClassRepository(
+      classes ?? [sampleClass()],
+      allClasses: allClasses,
+      members: members,
+      log: log,
+    ),
   ),
   noteRepositoryProvider.overrideWithValue(
     FakeNoteRepository(
@@ -932,6 +980,7 @@ Widget buildSignedInApp({
   UserRole role = UserRole.tutee,
   UserProfile? profile,
   List<StudyClass>? classes,
+  List<StudyClass>? allClasses,
   List<ClassMember>? members,
   List<StudyNote>? notes,
   List<NoteBlock>? blocks,
@@ -952,6 +1001,7 @@ Widget buildSignedInApp({
     role: role,
     profile: profile,
     classes: classes,
+    allClasses: allClasses,
     members: members,
     notes: notes,
     blocks: blocks,

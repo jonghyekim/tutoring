@@ -14,6 +14,10 @@ final myClassesProvider = StreamProvider.family<List<StudyClass>, String>((
   return ref.watch(classRepositoryProvider).watchMyClasses(userId);
 });
 
+final allClassesProvider = StreamProvider<List<StudyClass>>((ref) {
+  return ref.watch(classRepositoryProvider).watchAllClasses();
+});
+
 final studyClassProvider = StreamProvider.family<StudyClass?, String>((
   ref,
   classId,
@@ -41,6 +45,7 @@ class ClassActionController extends AsyncNotifier<void> {
     required String userId,
     required String tutorName,
     required String title,
+    String category = StudyClassCategories.defaultCategory,
     required String description,
   }) async {
     state = const AsyncLoading();
@@ -52,6 +57,7 @@ class ClassActionController extends AsyncNotifier<void> {
             userId: userId,
             tutorName: tutorName,
             title: title,
+            category: category,
             description: description,
           );
     });

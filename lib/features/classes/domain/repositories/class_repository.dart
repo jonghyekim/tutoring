@@ -3,6 +3,7 @@ import 'package:tutoring/features/classes/domain/entities/study_class.dart';
 
 abstract interface class ClassRepository {
   Stream<List<StudyClass>> watchMyClasses(String userId);
+  Stream<List<StudyClass>> watchAllClasses();
   Stream<StudyClass?> watchClass(String classId);
 
   /// Tutor and students of a class, oldest member first.
@@ -12,6 +13,7 @@ abstract interface class ClassRepository {
     required String userId,
     required String tutorName,
     required String title,
+    String category = StudyClassCategories.defaultCategory,
     required String description,
   });
 

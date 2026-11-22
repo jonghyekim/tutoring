@@ -29,6 +29,7 @@ class _ClassAddSheetState extends ConsumerState<_ClassAddSheet> {
   final _descriptionController = TextEditingController();
   final _codeController = TextEditingController();
   var _isCreateMode = true;
+  var _selectedCategory = StudyClassCategories.defaultCategory;
   StudyClass? _createdClass;
 
   @override
@@ -41,6 +42,10 @@ class _ClassAddSheetState extends ConsumerState<_ClassAddSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final user = ref.watch(authStateProvider).asData?.value;
+    if (user != null) {
+      ref.watch(userProfileProvider(user.uid));
+    }
     final action = ref.watch(classActionControllerProvider);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
@@ -106,6 +111,11 @@ class _ClassAddSheetState extends ConsumerState<_ClassAddSheet> {
                               key: const ValueKey('create'),
                               titleController: _titleController,
                               descriptionController: _descriptionController,
+                              selectedCategory: _selectedCategory,
+                              onCategoryChanged:
+                                  (category) => setState(
+                                    () => _selectedCategory = category,
+                                  ),
                               isLoading: action.isLoading,
                               createdClass: _createdClass,
                               onSubmit: _createClass,
@@ -137,13 +147,20 @@ class _ClassAddSheetState extends ConsumerState<_ClassAddSheet> {
       _showError('다시 로그인해 주세요.');
       return;
     }
-    final tutorName = user.email?.split('@').first ?? 'Tutor';
+    final profileName =
+        ref.read(userProfileProvider(user.uid)).asData?.value?.name.trim() ??
+        '';
+    final tutorName =
+        profileName.isNotEmpty
+            ? profileName
+            : user.email?.split('@').first ?? 'Tutor';
     final created = await ref
         .read(classActionControllerProvider.notifier)
         .createClass(
           userId: user.uid,
           tutorName: tutorName,
           title: title,
+          category: _selectedCategory,
           description: _descriptionController.text,
         );
     if (!mounted) return;
@@ -293,6 +310,8 @@ class _CreateForm extends StatelessWidget {
     super.key,
     required this.titleController,
     required this.descriptionController,
+    required this.selectedCategory,
+    required this.onCategoryChanged,
     required this.isLoading,
     required this.createdClass,
     required this.onSubmit,
@@ -300,6 +319,8 @@ class _CreateForm extends StatelessWidget {
 
   final TextEditingController titleController;
   final TextEditingController descriptionController;
+  final String selectedCategory;
+  final ValueChanged<String> onCategoryChanged;
   final bool isLoading;
   final StudyClass? createdClass;
   final VoidCallback onSubmit;
@@ -313,6 +334,28 @@ class _CreateForm extends StatelessWidget {
           label: '클래스 이름 *',
           hint: '예: Python Study',
           controller: titleController,
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          '카테고리 *',
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final category in StudyClassCategories.values)
+              _CategoryChip(
+                label: category,
+                selected: selectedCategory == category,
+                onTap: () => onCategoryChanged(category),
+              ),
+          ],
         ),
         const SizedBox(height: 16),
         _SheetField(
@@ -341,6 +384,45 @@ class _CreateForm extends StatelessWidget {
           _InviteCodeCard(studyClass: createdClass!),
         ],
       ],
+    );
+  }
+}
+
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.coralSoft : Colors.white,
+          border: Border.all(
+            color: selected ? AppColors.coral : AppColors.border,
+          ),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? AppColors.coralDark : AppColors.textSecondary,
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+      ),
     );
   }
 }

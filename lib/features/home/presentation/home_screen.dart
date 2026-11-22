@@ -102,6 +102,8 @@ class HomeScreen extends ConsumerWidget {
                       if (items.isEmpty)
                         _EmptyClassState(
                           onAddPressed: () => showClassAddSheet(context),
+                          onDiscoverPressed:
+                              () => context.push(AppRoutes.discover),
                         )
                       else
                         _ClassGrid(classes: items),
@@ -858,7 +860,7 @@ class _StudyClassCard extends ConsumerWidget {
   }
 }
 
-/// 새로운 스터디 찾기: dashed card from Figma; the feature itself is a TODO.
+/// 새로운 스터디 찾기: opens the category-filtered study discovery screen.
 class _DiscoverCard extends StatelessWidget {
   const _DiscoverCard();
 
@@ -870,7 +872,7 @@ class _DiscoverCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _showMessage(context, '스터디 탐색은 준비 중이에요.'),
+        onTap: () => context.push(AppRoutes.discover),
         child: SizedBox(
           height: _cardHeight,
           child: Padding(
@@ -950,9 +952,13 @@ class _DiscoverCard extends StatelessWidget {
 
 /// 01_Home_Empty: one tall card with the glyph, copy, CTA and the hint line.
 class _EmptyClassState extends StatelessWidget {
-  const _EmptyClassState({required this.onAddPressed});
+  const _EmptyClassState({
+    required this.onAddPressed,
+    required this.onDiscoverPressed,
+  });
 
   final VoidCallback onAddPressed;
+  final VoidCallback onDiscoverPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -1052,7 +1058,24 @@ class _EmptyClassState extends StatelessWidget {
                     label: const Text('클래스 추가하기'),
                   ),
                 ),
-                const SizedBox(height: 48),
+                const SizedBox(height: 12),
+                TextButton.icon(
+                  onPressed: onDiscoverPressed,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.homeBrown,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  icon: const Icon(Icons.explore_outlined, size: 16),
+                  label: const Text('스터디 둘러보기'),
+                ),
+                const SizedBox(height: 36),
                 const Divider(height: 1, color: AppColors.homeDivider),
                 const SizedBox(height: 24),
                 Row(
@@ -1181,16 +1204,4 @@ class _LoadError extends StatelessWidget {
       ],
     ),
   );
-}
-
-void _showMessage(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
-    );
 }
