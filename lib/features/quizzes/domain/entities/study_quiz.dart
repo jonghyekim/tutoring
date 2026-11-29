@@ -13,6 +13,7 @@ class StudyQuiz {
     required this.updatedAt,
     required this.publishedAt,
     required this.noteId,
+    required this.dueAt,
   });
 
   final String id;
@@ -27,6 +28,11 @@ class StudyQuiz {
   final DateTime? publishedAt;
   final String? noteId;
 
+  /// Deadline the tutor announced, the last second of the due day. Null when
+  /// the quiz has none. It is shown to the class but not enforced: the quiz
+  /// can still be solved afterwards.
+  final DateTime? dueAt;
+
   StudyQuiz copyWith({
     String? id,
     String? classId,
@@ -39,7 +45,9 @@ class StudyQuiz {
     DateTime? updatedAt,
     DateTime? publishedAt,
     String? noteId,
+    DateTime? dueAt,
     bool clearPublishedAt = false,
+    bool clearDueAt = false,
   }) => StudyQuiz(
     id: id ?? this.id,
     classId: classId ?? this.classId,
@@ -52,5 +60,6 @@ class StudyQuiz {
     updatedAt: updatedAt ?? this.updatedAt,
     publishedAt: clearPublishedAt ? null : publishedAt ?? this.publishedAt,
     noteId: noteId ?? this.noteId,
+    dueAt: clearDueAt ? null : dueAt ?? this.dueAt,
   );
 }

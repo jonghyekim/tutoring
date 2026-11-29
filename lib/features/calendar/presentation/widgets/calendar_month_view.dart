@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:table_calendar/table_calendar.dart';
+import 'package:tutoring/core/format/date_labels.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
 import 'package:tutoring/features/calendar/domain/entities/calendar_entry.dart';
-import 'package:tutoring/features/calendar/presentation/controllers/calendar_entries.dart';
 import 'package:tutoring/features/calendar/presentation/widgets/calendar_entry_style.dart';
 
 /// Month grid (table_calendar) under a title row with 오늘 and the previous /

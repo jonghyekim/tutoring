@@ -220,10 +220,12 @@ StudyQuiz sampleQuiz({
   required String id,
   String classId = 'class-1',
   QuizStatus status = QuizStatus.published,
+  String title = '딕셔너리 기본 개념 확인 퀴즈',
+  DateTime? dueAt,
 }) => StudyQuiz(
   id: id,
   classId: classId,
-  title: '딕셔너리 기본 개념 확인 퀴즈',
+  title: title,
   description: '이번 주 노트를 읽고 핵심 개념을 점검해보세요.',
   createdBy: tutorUser.uid,
   status: status,
@@ -232,6 +234,7 @@ StudyQuiz sampleQuiz({
   updatedAt: testDate,
   publishedAt: status == QuizStatus.published ? testDate : null,
   noteId: null,
+  dueAt: dueAt,
 );
 
 /// Four-option question. Labels in backticks render as code, and the
@@ -626,14 +629,33 @@ class FakeAnnotationRepository implements AnnotationRepository {
 
 class FakeQuizRepository implements QuizRepository {
   FakeQuizRepository(
-    this.quizzes, {
+    List<StudyQuiz> quizzes, {
     this.questions = const [],
     List<String>? log,
-  }) : log = log ?? [];
+  }) : quizzes = [...quizzes],
+       log = log ?? [];
 
   final List<StudyQuiz> quizzes;
   final List<QuizQuestion> questions;
   final List<String> log;
+
+  /// The quiz stored by the last [saveQuiz].
+  StudyQuiz? savedQuiz;
+
+  @override
+  Future<String> saveQuiz({
+    required StudyQuiz quiz,
+    required List<QuizQuestion> questions,
+  }) async {
+    final id = quiz.id.isEmpty ? 'quiz-new' : quiz.id;
+    final stored = quiz.copyWith(id: id, questionCount: questions.length);
+    savedQuiz = stored;
+    quizzes
+      ..removeWhere((item) => item.id == id)
+      ..add(stored);
+    log.add('quizzes.save:$id:${quiz.status.name}');
+    return id;
+  }
 
   @override
   Future<void> setQuizStatus({
@@ -967,6 +989,7 @@ List<Override> signedInOverrides({
   List<StudyAnnotation>? annotations,
   FakeAnnotationRepository? annotationRepository,
   List<StudyQuiz>? quizzes,
+  FakeQuizRepository? quizRepository,
   List<QuizQuestion>? questions,
   List<QuizAttempt>? attempts,
   FakeReviewRepository? reviews,
@@ -1022,15 +1045,16 @@ List<Override> signedInOverrides({
         FakeAnnotationRepository(annotations ?? const [], log),
   ),
   quizRepositoryProvider.overrideWithValue(
-    FakeQuizRepository(
-      quizzes ??
-          [
-            sampleQuiz(id: 'quiz-1'),
-            sampleQuiz(id: 'quiz-2', status: QuizStatus.draft),
-          ],
-      questions: questions ?? sampleQuestions(),
-      log: log,
-    ),
+    quizRepository ??
+        FakeQuizRepository(
+          quizzes ??
+              [
+                sampleQuiz(id: 'quiz-1'),
+                sampleQuiz(id: 'quiz-2', status: QuizStatus.draft),
+              ],
+          questions: questions ?? sampleQuestions(),
+          log: log,
+        ),
   ),
   reviewRepositoryProvider.overrideWithValue(
     reviews ?? FakeReviewRepository(null, log),
@@ -1059,6 +1083,7 @@ Widget buildSignedInApp({
   List<StudyAnnotation>? annotations,
   FakeAnnotationRepository? annotationRepository,
   List<StudyQuiz>? quizzes,
+  FakeQuizRepository? quizRepository,
   List<QuizQuestion>? questions,
   List<QuizAttempt>? attempts,
   FakeReviewRepository? reviews,
@@ -1082,6 +1107,7 @@ Widget buildSignedInApp({
     annotations: annotations,
     annotationRepository: annotationRepository,
     quizzes: quizzes,
+    quizRepository: quizRepository,
     questions: questions,
     attempts: attempts,
     reviews: reviews,

@@ -26,6 +26,13 @@ service cloud.firestore {
           request.auth.uid;
     }
 
+    // Optional quiz deadline: absent, null or a timestamp.
+    function hasValidDueAt() {
+      return !('dueAt' in request.resource.data) ||
+        request.resource.data.dueAt == null ||
+        request.resource.data.dueAt is timestamp;
+    }
+
     function isPublishedNote(classId, noteId) {
       return get(
         /databases/$(database)/documents/classes/$(classId)/notes/$(noteId)
@@ -240,11 +247,13 @@ service cloud.firestore {
           request.resource.data.classId == classId &&
           request.resource.data.createdBy == request.auth.uid &&
           request.resource.data.title is string &&
-          request.resource.data.status in ['draft', 'published'];
+          request.resource.data.status in ['draft', 'published'] &&
+          hasValidDueAt();
         allow update: if isClassTutor(classId) &&
           request.resource.data.classId == classId &&
           request.resource.data.createdBy == resource.data.createdBy &&
-          request.resource.data.status in ['draft', 'published'];
+          request.resource.data.status in ['draft', 'published'] &&
+          hasValidDueAt();
         allow delete: if isClassTutor(classId);
 
         match /questions/{questionId} {

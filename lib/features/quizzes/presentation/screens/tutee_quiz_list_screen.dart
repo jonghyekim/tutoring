@@ -7,8 +7,10 @@ import 'package:tutoring/core/theme/app_tokens.dart';
 import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
+import 'package:tutoring/features/home/presentation/controllers/home_summary.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_attempt.dart';
 import 'package:tutoring/features/quizzes/domain/entities/study_quiz.dart';
+import 'package:tutoring/features/quizzes/presentation/controllers/quiz_due.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_providers.dart';
 import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
 import 'package:tutoring/features/classes/presentation/widgets/class_menu.dart';
@@ -28,6 +30,7 @@ class TuteeQuizListScreen extends ConsumerWidget {
     }
     final quizzes = ref.watch(publishedQuizzesProvider(classId));
     final attempts = ref.watch(quizAttemptsProvider(user.uid));
+    final now = ref.watch(homeClockProvider)();
     return AppResponsiveScaffold(
       menu:
           studyClass == null
@@ -59,6 +62,7 @@ class TuteeQuizListScreen extends ConsumerWidget {
               data:
                   (history) => _QuizList(
                     classId: classId,
+                    now: now,
                     quizzes: items,
                     attempts: history
                         .where((attempt) => attempt.classId == classId)
@@ -73,11 +77,15 @@ class TuteeQuizListScreen extends ConsumerWidget {
 class _QuizList extends StatelessWidget {
   const _QuizList({
     required this.classId,
+    required this.now,
     required this.quizzes,
     required this.attempts,
   });
 
   final String classId;
+
+  /// Deadlines are counted from this moment.
+  final DateTime now;
   final List<StudyQuiz> quizzes;
   final List<QuizAttempt> attempts;
 
@@ -126,6 +134,7 @@ class _QuizList extends StatelessWidget {
                   const Divider(height: 1, color: AppColors.homeDivider),
                 _QuizRow(
                   quiz: quizzes[index],
+                  now: now,
                   latestAttempt: _latestAttempt(quizzes[index]),
                   attemptCount: _attemptsFor(quizzes[index]).length,
                   onStart:
@@ -153,17 +162,19 @@ class _QuizList extends StatelessWidget {
 }
 
 /// One quiz as a list row (Figma 07): icon, title with a status chip,
-/// "n문제 · 상태", and the start / retry button. On mobile the button drops
-/// under the text so neither has to wrap.
+/// "n문제 · 상태", the deadline when the tutor set one, and the start / retry
+/// button. On mobile the button drops under the text so neither has to wrap.
 class _QuizRow extends StatelessWidget {
   const _QuizRow({
     required this.quiz,
+    required this.now,
     required this.latestAttempt,
     required this.attemptCount,
     required this.onStart,
   });
 
   final StudyQuiz quiz;
+  final DateTime now;
   final QuizAttempt? latestAttempt;
   final int attemptCount;
   final VoidCallback onStart;
@@ -276,6 +287,10 @@ class _QuizRow extends StatelessWidget {
             ),
           ],
         ),
+        if (quiz.dueAt case final dueAt?) ...[
+          const SizedBox(height: 6),
+          _DueLine(dueAt: dueAt, now: now),
+        ],
       ],
     );
     final buttonStyle = ButtonStyle(
@@ -342,6 +357,44 @@ class _QuizRow extends StatelessWidget {
                   button,
                 ],
               ),
+    );
+  }
+}
+
+/// "12월 25일 (금) 마감" with how close it is: brown while there is time,
+/// coral on the day, faint once it has passed.
+class _DueLine extends StatelessWidget {
+  const _DueLine({required this.dueAt, required this.now});
+
+  final DateTime dueAt;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final days = daysUntilDue(dueAt, now);
+    final color =
+        days > 0
+            ? AppColors.homeBrown
+            : days == 0
+            ? AppColors.coralDark
+            : AppColors.textFaint;
+    return Row(
+      children: [
+        Icon(Icons.event_outlined, size: 14, color: color),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            '${dueDateLabel(dueAt)} · ${dueCountdownLabel(dueAt, now)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: color,
+              fontSize: 13,
+              fontWeight: days == 0 ? FontWeight.w700 : FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

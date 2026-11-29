@@ -4,6 +4,7 @@ import 'package:tutoring/features/quizzes/domain/entities/quiz_question.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_status.dart';
 import 'package:tutoring/features/quizzes/domain/entities/study_quiz.dart';
 import 'package:tutoring/features/quizzes/domain/repositories/quiz_repository.dart';
+import 'package:tutoring/features/quizzes/presentation/controllers/quiz_due.dart';
 
 typedef QuizEditorArgs = ({
   String classId,
@@ -28,6 +29,7 @@ class QuizEditorState {
     required this.questions,
     required this.createdAt,
     required this.publishedAt,
+    required this.dueAt,
     required this.isLoading,
     required this.isSaving,
     required this.isDirty,
@@ -43,6 +45,7 @@ class QuizEditorState {
     questions: const [],
     createdAt: DateTime.now(),
     publishedAt: null,
+    dueAt: null,
     isLoading: quizId != null,
     isSaving: false,
     isDirty: false,
@@ -57,6 +60,9 @@ class QuizEditorState {
   final List<QuizQuestion> questions;
   final DateTime createdAt;
   final DateTime? publishedAt;
+
+  /// Deadline shown to the class (end of the due day); null for none.
+  final DateTime? dueAt;
   final bool isLoading;
   final bool isSaving;
   final bool isDirty;
@@ -82,12 +88,14 @@ class QuizEditorState {
     List<QuizQuestion>? questions,
     DateTime? createdAt,
     DateTime? publishedAt,
+    DateTime? dueAt,
     bool? isLoading,
     bool? isSaving,
     bool? isDirty,
     DateTime? lastSavedAt,
     String? errorMessage,
     bool clearPublishedAt = false,
+    bool clearDueAt = false,
     bool clearError = false,
   }) => QuizEditorState(
     quizId: quizId ?? this.quizId,
@@ -97,6 +105,7 @@ class QuizEditorState {
     questions: questions ?? this.questions,
     createdAt: createdAt ?? this.createdAt,
     publishedAt: clearPublishedAt ? null : publishedAt ?? this.publishedAt,
+    dueAt: clearDueAt ? null : dueAt ?? this.dueAt,
     isLoading: isLoading ?? this.isLoading,
     isSaving: isSaving ?? this.isSaving,
     isDirty: isDirty ?? this.isDirty,
@@ -132,6 +141,8 @@ class QuizEditorController extends StateNotifier<QuizEditorState> {
         questions: _normalize(questions),
         createdAt: quiz.createdAt,
         publishedAt: quiz.publishedAt,
+        dueAt: quiz.dueAt,
+        clearDueAt: quiz.dueAt == null,
         isLoading: false,
         isDirty: false,
         clearError: true,
@@ -149,6 +160,13 @@ class QuizEditorController extends StateNotifier<QuizEditorState> {
 
   void setDescription(String value) =>
       _edit(state.copyWith(description: value));
+
+  /// Sets the deadline to the end of [day], or removes it with null.
+  void setDueDate(DateTime? day) => _edit(
+    day == null
+        ? state.copyWith(clearDueAt: true)
+        : state.copyWith(dueAt: endOfDay(day)),
+  );
 
   String addQuestion() {
     final id = 'question-${DateTime.now().microsecondsSinceEpoch}';
@@ -226,6 +244,7 @@ class QuizEditorController extends StateNotifier<QuizEditorState> {
             ? state.publishedAt ?? now
             : null,
         noteId: null,
+        dueAt: state.dueAt,
       );
       final quizId = await repository.saveQuiz(
         quiz: quiz,

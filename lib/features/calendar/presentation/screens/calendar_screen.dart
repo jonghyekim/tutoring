@@ -13,6 +13,7 @@ import 'package:tutoring/features/calendar/domain/entities/calendar_entry.dart';
 import 'package:tutoring/features/calendar/presentation/controllers/calendar_entries.dart';
 import 'package:tutoring/features/calendar/presentation/controllers/calendar_providers.dart';
 import 'package:tutoring/features/calendar/presentation/widgets/calendar_day_list.dart';
+import 'package:tutoring/features/calendar/presentation/widgets/calendar_entry_style.dart';
 import 'package:tutoring/features/calendar/presentation/widgets/calendar_month_view.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/classes/presentation/widgets/class_menu.dart';
@@ -60,14 +61,39 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final holidayStates = [
       for (final year in years) ref.watch(holidaysProvider(year)),
     ];
+    final classId = widget.classId;
+    final scope = (userId: user.uid, classId: classId);
     final entriesByDay = groupEntriesByDay([
       for (final state in holidayStates)
         for (final holiday in state.asData?.value ?? const [])
           CalendarEntry.fromHoliday(holiday),
+      ...ref.watch(calendarClassEntriesProvider(scope)),
     ]);
     final holidaysFailed = holidayStates.any((state) => state.hasError);
 
-    final classId = widget.classId;
+    // The tutor of a class edits its quizzes; everyone else solves them.
+    final role = ref.watch(userProfileProvider(user.uid)).asData?.value?.role;
+    final tutoredClassIds = {
+      if (role == UserRole.tutor)
+        for (final item in ref.watch(calendarClassesProvider(scope)))
+          if (item.tutorId == user.uid) item.id,
+    };
+    void openEntry(CalendarEntry entry) {
+      final entryClassId = entry.classId;
+      final targetId = entry.targetId;
+      if (entryClassId == null || targetId == null) return;
+      switch (entry.kind) {
+        case CalendarEntryKind.holiday:
+          return;
+        case CalendarEntryKind.quizDue:
+          context.push(
+            tutoredClassIds.contains(entryClassId)
+                ? AppRoutes.editTutorQuiz(entryClassId, targetId)
+                : AppRoutes.solveQuiz(entryClassId, targetId),
+          );
+      }
+    }
+
     final body = AppPageBody(
       children: [
         if (classId != null) ...[
@@ -78,17 +104,23 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           const SizedBox(height: AppSpacing.xl),
         ],
         _MonthCard(
-          child: CalendarMonthView(
-            focusedDay: focusedDay,
-            selectedDay: selectedDay,
-            today: today,
-            entriesByDay: entriesByDay,
-            onDaySelected:
-                (selected, focused) => setState(() {
-                  _selectedDay = selected;
-                  _focusedDay = focused;
-                }),
-            onMonthChanged: (month) => setState(() => _focusedDay = month),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              CalendarMonthView(
+                focusedDay: focusedDay,
+                selectedDay: selectedDay,
+                today: today,
+                entriesByDay: entriesByDay,
+                onDaySelected:
+                    (selected, focused) => setState(() {
+                      _selectedDay = selected;
+                      _focusedDay = focused;
+                    }),
+                onMonthChanged: (month) => setState(() => _focusedDay = month),
+              ),
+              const _Legend(),
+            ],
           ),
         ),
         if (holidaysFailed) ...[
@@ -106,6 +138,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           day: selectedDay,
           isToday: selectedDay == today,
           entries: entriesByDay[selectedDay] ?? const [],
+          showClassNames: classId == null,
+          onOpen: openEntry,
         ),
         const SizedBox(height: AppSpacing.xl),
         const Text(
@@ -133,11 +167,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     }
 
     final studyClass = ref.watch(studyClassProvider(classId)).asData?.value;
-    final role = ref.watch(userProfileProvider(user.uid)).asData?.value?.role;
-    final isTutor =
-        studyClass != null &&
-        role == UserRole.tutor &&
-        user.uid == studyClass.tutorId;
+    final isTutor = tutoredClassIds.contains(classId);
     return AppResponsiveScaffold(
       menu:
           studyClass == null
@@ -183,6 +213,49 @@ class _MonthCard extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// What the colours in the grid mean: one dot and caption per entry kind.
+class _Legend extends StatelessWidget {
+  const _Legend();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.xs,
+      AppSpacing.xxs,
+      AppSpacing.xs,
+      0,
+    ),
+    child: Wrap(
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.xxs,
+      children: [
+        for (final kind in CalendarEntryKind.values)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: kind.color,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                kind.label,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+      ],
+    ),
+  );
 }
 
 /// Shown when the holiday service did not answer; the calendar itself keeps

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:tutoring/core/format/date_labels.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
 import 'package:tutoring/features/calendar/domain/entities/calendar_entry.dart';
-import 'package:tutoring/features/calendar/presentation/controllers/calendar_entries.dart';
 import 'package:tutoring/features/calendar/presentation/widgets/calendar_entry_style.dart';
 
 /// Everything on the selected day, under a "12월 25일 (금)" title.
@@ -12,11 +12,23 @@ class CalendarDayList extends StatelessWidget {
     required this.day,
     required this.isToday,
     required this.entries,
+    required this.onOpen,
+    this.showClassNames = false,
   });
 
   final DateTime day;
   final bool isToday;
   final List<CalendarEntry> entries;
+
+  /// An entry that can be opened (`CalendarEntry.canOpen`) was tapped.
+  final ValueChanged<CalendarEntry> onOpen;
+
+  /// Adds the class to each line; on when several classes share the list.
+  final bool showClassNames;
+
+  /// Key of the line for [entry]; tests tap it.
+  static Key entryKey(CalendarEntry entry) =>
+      Key('calendar-entry-${entry.kind.name}-${entry.targetId ?? entry.title}');
 
   @override
   Widget build(BuildContext context) => Column(
@@ -50,7 +62,12 @@ class CalendarDayList extends StatelessWidget {
         for (final entry in entries)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-            child: _EntryTile(entry: entry),
+            child: _EntryTile(
+              key: CalendarDayList.entryKey(entry),
+              entry: entry,
+              showClassName: showClassNames,
+              onOpen: entry.canOpen ? () => onOpen(entry) : null,
+            ),
           ),
     ],
   );
@@ -98,59 +115,96 @@ class _EmptyDay extends StatelessWidget {
   );
 }
 
+/// One entry: a bar in the kind's colour, the title, and "퀴즈 마감 · 클래스"
+/// underneath. Entries that lead somewhere are tappable and end in a chevron.
 class _EntryTile extends StatelessWidget {
-  const _EntryTile({required this.entry});
+  const _EntryTile({
+    super.key,
+    required this.entry,
+    required this.showClassName,
+    required this.onOpen,
+  });
 
   final CalendarEntry entry;
+  final bool showClassName;
+  final VoidCallback? onOpen;
 
   @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 56),
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
-      vertical: AppSpacing.sm,
-    ),
-    decoration: BoxDecoration(
+  Widget build(BuildContext context) {
+    final className = entry.className;
+    final caption =
+        showClassName && className != null && className.isNotEmpty
+            ? '${entry.kind.label} · $className'
+            : entry.kind.label;
+    return Material(
       color: AppColors.surface,
-      border: Border.all(color: AppColors.border),
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: Row(
-      children: [
-        Container(
-          width: 4,
-          height: 32,
-          decoration: BoxDecoration(
-            color: entry.kind.color,
-            borderRadius: BorderRadius.circular(2),
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: AppColors.border),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        hoverColor: AppColors.softGray,
+        mouseCursor:
+            onOpen == null
+                ? SystemMouseCursors.basic
+                : SystemMouseCursors.click,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: entry.kind.color,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        entry.title,
+                        style: const TextStyle(
+                          color: AppColors.homeInk,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        caption,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (onOpen != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: AppColors.textFaint,
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                entry.title,
-                style: const TextStyle(
-                  color: AppColors.homeInk,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                entry.kind.label,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }

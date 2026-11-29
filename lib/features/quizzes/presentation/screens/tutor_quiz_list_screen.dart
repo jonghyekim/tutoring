@@ -7,6 +7,7 @@ import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/quizzes/domain/entities/quiz_status.dart';
 import 'package:tutoring/features/quizzes/domain/entities/study_quiz.dart';
+import 'package:tutoring/features/quizzes/presentation/controllers/quiz_due.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_providers.dart';
 import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
 import 'package:tutoring/features/classes/presentation/widgets/class_menu.dart';
@@ -220,6 +221,11 @@ class _QuizRow extends StatelessWidget {
                       style: const TextStyle(color: AppColors.textSecondary),
                     ),
                     _StatusBadge(status: quiz.status),
+                    if (quiz.dueAt case final dueAt?)
+                      Text(
+                        dueDateLabel(dueAt),
+                        style: const TextStyle(color: AppColors.textSecondary),
+                      ),
                   ],
                 ),
               ],

@@ -95,47 +95,56 @@ class _TugetherTitle extends StatelessWidget {
   final Widget? title;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () => context.go(AppRoutes.home),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-          child: Text(
-            'Tugether',
-            style: TextStyle(
-              color: AppColors.homeInk,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-            ),
+  Widget build(BuildContext context) {
+    final brand = InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => context.go(AppRoutes.home),
+      child: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+        child: Text(
+          'Tugether',
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: AppColors.homeInk,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
           ),
         ),
       ),
-      if (title != null) ...[
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 7),
-          child: Text(
-            '·',
-            style: TextStyle(color: AppColors.textFaint, fontSize: 16),
-          ),
-        ),
-        Flexible(
-          child: DefaultTextStyle.merge(
-            style: const TextStyle(
-              color: AppColors.homeInk,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // On its own the brand gives way when the actions leave it little
+        // room (a narrow phone showing a save status); next to a title, the
+        // title is the part that shortens.
+        if (title == null) Flexible(child: brand) else brand,
+        if (title != null) ...[
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 7),
+            child: Text(
+              '·',
+              style: TextStyle(color: AppColors.textFaint, fontSize: 16),
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            child: title!,
           ),
-        ),
+          Flexible(
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(
+                color: AppColors.homeInk,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              child: title!,
+            ),
+          ),
+        ],
       ],
-    ],
-  );
+    );
+  }
 }
 
 /// Scrollable page body with the shared side padding (20 on mobile, 24

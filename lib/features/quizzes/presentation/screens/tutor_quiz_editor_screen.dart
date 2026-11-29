@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:tutoring/core/format/date_labels.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
+import 'package:tutoring/core/widgets/app_date_picker.dart';
 import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
+import 'package:tutoring/features/home/presentation/controllers/home_summary.dart';
 import 'package:tutoring/features/notes/domain/entities/note_block.dart';
 import 'package:tutoring/features/notes/domain/entities/note_status.dart';
 import 'package:tutoring/features/notes/domain/entities/study_note.dart';
@@ -55,6 +58,9 @@ class TutorQuizEditorScreen extends ConsumerStatefulWidget {
 
   final String classId;
   final String? quizId;
+
+  static const dueDateFieldKey = Key('quiz-due-date-field');
+  static const dueDateClearTooltip = '마감일 지우기';
 
   @override
   ConsumerState<TutorQuizEditorScreen> createState() =>
@@ -200,6 +206,12 @@ class _TutorQuizEditorScreenState extends ConsumerState<TutorQuizEditorScreen> {
                       border: OutlineInputBorder(),
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  _DueDateField(
+                    dueAt: editor.dueAt,
+                    onPick: () => _pickDueDate(context, controller, editor),
+                    onClear: () => controller.setDueDate(null),
+                  ),
                   if (editor.errorMessage != null) ...[
                     const SizedBox(height: 14),
                     Text(
@@ -313,6 +325,31 @@ class _TutorQuizEditorScreenState extends ConsumerState<TutorQuizEditorScreen> {
     }
   }
 
+  /// Opens the date picker on the current deadline (or today). Past days
+  /// cannot be picked, but a deadline that is already past stays selectable
+  /// so an old quiz opens without an error.
+  Future<void> _pickDueDate(
+    BuildContext context,
+    QuizEditorController controller,
+    QuizEditorState editor,
+  ) async {
+    final now = ref.read(homeClockProvider)();
+    final today = DateTime(now.year, now.month, now.day);
+    final current = editor.dueAt?.toLocal();
+    final initial =
+        current == null
+            ? today
+            : DateTime(current.year, current.month, current.day);
+    final picked = await showAppDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: initial.isBefore(today) ? initial : today,
+      lastDate: DateTime(today.year + 2, 12, 31),
+      helpText: '마감일 선택',
+    );
+    if (picked != null) controller.setDueDate(picked);
+  }
+
   Future<void> _save(
     BuildContext context,
     QuizEditorController controller,
@@ -396,6 +433,109 @@ class _TutorQuizEditorScreenState extends ConsumerState<TutorQuizEditorScreen> {
           ),
     );
     if (discard == true && context.mounted) _leave(context);
+  }
+}
+
+/// Optional deadline: tap to pick a day, the × removes it. The line under
+/// the field says what a deadline does, because it is not enforced.
+class _DueDateField extends StatelessWidget {
+  const _DueDateField({
+    required this.dueAt,
+    required this.onPick,
+    required this.onClear,
+  });
+
+  final DateTime? dueAt;
+  final VoidCallback onPick;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final due = dueAt?.toLocal();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            side: const BorderSide(color: AppColors.border),
+            borderRadius: BorderRadius.circular(AppRadius.field),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: TutorQuizEditorScreen.dueDateFieldKey,
+            onTap: onPick,
+            hoverColor: AppColors.softGray,
+            mouseCursor: SystemMouseCursors.click,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 16, right: 4),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.event_outlined,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 12),
+                    const Text(
+                      '마감일',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        due == null ? '없음' : '${dayTitle(due)}까지',
+                        textAlign: TextAlign.end,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color:
+                              due == null
+                                  ? AppColors.textFaint
+                                  : AppColors.homeInk,
+                          fontSize: 15,
+                          fontWeight:
+                              due == null ? FontWeight.w400 : FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (due == null)
+                      const SizedBox(
+                        width: 48,
+                        child: Icon(
+                          Icons.chevron_right,
+                          size: 20,
+                          color: AppColors.textFaint,
+                        ),
+                      )
+                    else
+                      IconButton(
+                        tooltip: TutorQuizEditorScreen.dueDateClearTooltip,
+                        onPressed: onClear,
+                        icon: const Icon(Icons.close, size: 18),
+                        color: AppColors.textSecondary,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
+            '캘린더와 퀴즈 목록에 표시돼요. 마감일이 지나도 퀴즈는 풀 수 있어요.',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+          ),
+        ),
+      ],
+    );
   }
 }
 

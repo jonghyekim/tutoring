@@ -1,4 +1,7 @@
 import 'package:tutoring/features/calendar/domain/entities/calendar_entry.dart';
+import 'package:tutoring/features/classes/domain/entities/study_class.dart';
+import 'package:tutoring/features/quizzes/domain/entities/quiz_status.dart';
+import 'package:tutoring/features/quizzes/domain/entities/study_quiz.dart';
 
 /// First and last day of the six-week grid that shows the month of [month].
 /// Weeks start on Sunday, so the grid may begin in the month before and end
@@ -36,14 +39,22 @@ Map<DateTime, List<CalendarEntry>> groupEntriesByDay(
   return byDay;
 }
 
-const _weekdayLabels = ['월', '화', '수', '목', '금', '토', '일'];
-
-/// "일" … "토" for [weekday] (`DateTime.monday` … `DateTime.sunday`).
-String weekdayLabel(int weekday) => _weekdayLabels[weekday - 1];
-
-/// "2026년 12월".
-String monthTitle(DateTime month) => '${month.year}년 ${month.month}월';
-
-/// "12월 25일 (금)".
-String dayTitle(DateTime day) =>
-    '${day.month}월 ${day.day}일 (${weekdayLabel(day.weekday)})';
+/// Deadlines of [studyClass]: one entry per published quiz of that class
+/// that has a due date, on the due day.
+List<CalendarEntry> quizDueEntries(
+  StudyClass studyClass,
+  Iterable<StudyQuiz> quizzes,
+) => [
+  for (final quiz in quizzes)
+    if (quiz.dueAt case final dueAt?
+        when quiz.classId == studyClass.id &&
+            quiz.status == QuizStatus.published)
+      CalendarEntry(
+        kind: CalendarEntryKind.quizDue,
+        day: dayOnly(dueAt.toLocal()),
+        title: quiz.title,
+        classId: studyClass.id,
+        className: studyClass.title,
+        targetId: quiz.id,
+      ),
+];

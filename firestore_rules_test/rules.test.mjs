@@ -1,7 +1,9 @@
 // Firestore security rules tests. Run against the emulator:
 //   cd firestore_rules_test && npm install && npm run test:emulator
-// Covers the user-owned collections (classMemberships, quizAttempts, reviews)
-// and class members, as listed in ARCHITECTURE.md.
+// Covers the user-owned collections (classMemberships, quizAttempts, reviews),
+// class members, notifications and quiz deadlines, as listed in
+// ARCHITECTURE.md.
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
@@ -19,6 +21,7 @@ import {
   query,
   setDoc,
   Timestamp,
+  updateDoc,
   where,
 } from 'firebase/firestore';
 
@@ -372,5 +375,49 @@ describe('classes/{classId}/notifications', () => {
     await assertFails(setDoc(ref(as(TUTOR)), notification({ title: '수정' })));
     await assertFails(deleteDoc(ref(as(TUTEE))));
     await assertSucceeds(deleteDoc(ref(as(TUTOR))));
+  });
+});
+
+describe('classes/{classId}/quizzes dueAt', () => {
+  const quizRef = (db, id = 'quiz-new') => doc(db, 'classes', CLASS_ID, 'quizzes', id);
+  const quiz = (overrides = {}) => ({
+    classId: CLASS_ID,
+    createdBy: TUTOR,
+    title: '새 퀴즈',
+    status: 'draft',
+    ...overrides,
+  });
+
+  test('the tutor creates a quiz with a timestamp deadline, with null, or without one', async () => {
+    await assertSucceeds(setDoc(quizRef(as(TUTOR), 'quiz-a'), quiz({ dueAt: Timestamp.now() })));
+    await assertSucceeds(setDoc(quizRef(as(TUTOR), 'quiz-b'), quiz({ dueAt: null })));
+    await assertSucceeds(setDoc(quizRef(as(TUTOR), 'quiz-c'), quiz()));
+  });
+
+  test('a deadline that is not a timestamp is rejected', async () => {
+    await assertFails(setDoc(quizRef(as(TUTOR)), quiz({ dueAt: '2026-12-28' })));
+    await assertFails(setDoc(quizRef(as(TUTOR)), quiz({ dueAt: 1798470000 })));
+  });
+
+  test('updates follow the same rule; a status-only update keeps the deadline', async () => {
+    const ref = quizRef(as(TUTOR), QUIZ_ID);
+    // The editor overwrites the whole document on save.
+    await assertSucceeds(setDoc(ref, quiz({ status: 'published', dueAt: Timestamp.now() })));
+    await assertFails(updateDoc(ref, { dueAt: 'tomorrow' }));
+    // Publishing / unpublishing touches status only.
+    await assertSucceeds(updateDoc(ref, { status: 'draft' }));
+    const stored = await getDoc(ref);
+    assert.ok(stored.data().dueAt instanceof Timestamp);
+    await assertSucceeds(updateDoc(ref, { dueAt: null }));
+  });
+
+  test('students read the deadline of a published quiz but cannot set one', async () => {
+    await seed((db) =>
+      setDoc(quizRef(db, QUIZ_ID), quiz({ status: 'published', dueAt: Timestamp.now() })),
+    );
+    const snapshot = await assertSucceeds(getDoc(quizRef(as(TUTEE), QUIZ_ID)));
+    assert.ok(snapshot.data().dueAt instanceof Timestamp);
+    await assertFails(updateDoc(quizRef(as(TUTEE), QUIZ_ID), { dueAt: Timestamp.now() }));
+    await assertFails(getDoc(quizRef(as(STRANGER), QUIZ_ID)));
   });
 });

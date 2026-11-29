@@ -1,7 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tutoring/core/format/date_labels.dart';
 import 'package:tutoring/features/calendar/domain/entities/calendar_entry.dart';
 import 'package:tutoring/features/calendar/domain/entities/holiday.dart';
 import 'package:tutoring/features/calendar/presentation/controllers/calendar_entries.dart';
+import 'package:tutoring/features/quizzes/domain/entities/quiz_status.dart';
+
+import 'helpers/fake_repositories.dart';
 
 void main() {
   test('dayOnly keeps the calendar day of local and UTC values', () {
@@ -51,6 +55,64 @@ void main() {
     expect(byDay.keys, {christmas, DateTime(2027, 1, 1)});
     expect(byDay[christmas]!.map((entry) => entry.title), ['가나다', '크리스마스']);
     expect(byDay[DateTime(2026, 12, 24)], isNull);
+  });
+
+  group('quizDueEntries', () {
+    final studyClass = sampleClass();
+
+    test('one entry per published quiz of the class with a deadline', () {
+      final entries = quizDueEntries(studyClass, [
+        sampleQuiz(
+          id: 'quiz-1',
+          title: '3주차 확인 퀴즈',
+          dueAt: DateTime(2026, 12, 28, 23, 59, 59),
+        ),
+        sampleQuiz(id: 'quiz-2'),
+        sampleQuiz(
+          id: 'quiz-3',
+          status: QuizStatus.draft,
+          dueAt: DateTime(2026, 12, 28, 23, 59, 59),
+        ),
+        sampleQuiz(
+          id: 'quiz-4',
+          classId: 'class-2',
+          dueAt: DateTime(2026, 12, 28, 23, 59, 59),
+        ),
+      ]);
+
+      expect(entries, hasLength(1));
+      final entry = entries.single;
+      expect(entry.kind, CalendarEntryKind.quizDue);
+      expect(entry.day, DateTime(2026, 12, 28));
+      expect(entry.title, '3주차 확인 퀴즈');
+      expect(entry.classId, 'class-1');
+      expect(entry.className, '파이썬 기초 스터디');
+      expect(entry.targetId, 'quiz-1');
+      expect(entry.canOpen, isTrue);
+    });
+
+    test('a deadline stored in UTC lands on the local day', () {
+      final dueAt = DateTime(2026, 12, 28, 23, 59, 59).toUtc();
+      final entry = quizDueEntries(studyClass, [
+        sampleQuiz(id: 'quiz-1', dueAt: dueAt),
+      ]).single;
+      expect(entry.day, DateTime(2026, 12, 28));
+    });
+
+    test('holidays come before quizzes on the same day', () {
+      final day = DateTime(2026, 12, 25);
+      final byDay = groupEntriesByDay([
+        ...quizDueEntries(studyClass, [
+          sampleQuiz(id: 'quiz-1', title: '가', dueAt: day),
+        ]),
+        CalendarEntry.fromHoliday(Holiday(date: day, name: '크리스마스')),
+      ]);
+      expect(byDay[day]!.map((entry) => entry.kind), [
+        CalendarEntryKind.holiday,
+        CalendarEntryKind.quizDue,
+      ]);
+      expect(byDay[day]!.first.canOpen, isFalse);
+    });
   });
 
   test('titles are written the Korean way', () {

@@ -15,6 +15,7 @@ class QuizDto {
     required this.updatedAt,
     required this.publishedAt,
     required this.noteId,
+    required this.dueAt,
   });
 
   final String id;
@@ -28,6 +29,7 @@ class QuizDto {
   final DateTime updatedAt;
   final DateTime? publishedAt;
   final String? noteId;
+  final DateTime? dueAt;
 
   factory QuizDto.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> document,
@@ -47,6 +49,7 @@ class QuizDto {
           DateTime.fromMillisecondsSinceEpoch(0),
       publishedAt: (data['publishedAt'] as Timestamp?)?.toDate(),
       noteId: data['noteId'] as String?,
+      dueAt: (data['dueAt'] as Timestamp?)?.toDate(),
     );
   }
 
@@ -62,6 +65,7 @@ class QuizDto {
     updatedAt: quiz.updatedAt,
     publishedAt: quiz.publishedAt,
     noteId: quiz.noteId,
+    dueAt: quiz.dueAt,
   );
 
   Map<String, Object?> toFirestore() => {
@@ -75,6 +79,7 @@ class QuizDto {
     'updatedAt': Timestamp.fromDate(updatedAt),
     'publishedAt': publishedAt == null ? null : Timestamp.fromDate(publishedAt!),
     'noteId': noteId,
+    'dueAt': dueAt == null ? null : Timestamp.fromDate(dueAt!),
   };
 
   StudyQuiz toDomain() => StudyQuiz(
@@ -89,5 +94,6 @@ class QuizDto {
     updatedAt: updatedAt,
     publishedAt: publishedAt,
     noteId: noteId,
+    dueAt: dueAt,
   );
 }

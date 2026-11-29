@@ -201,6 +201,7 @@ class _FakeQuizRepository implements QuizRepository {
     updatedAt: DateTime(2026, 11, 5),
     publishedAt: DateTime(2026, 11, 5),
     noteId: 'note-1',
+    dueAt: null,
   );
 
   late final questions = [
