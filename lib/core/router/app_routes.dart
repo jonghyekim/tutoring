@@ -5,6 +5,7 @@ abstract final class AppRoutes {
   static const roleSelection = '/role-selection';
   static const home = '/home';
   static const discover = '/discover';
+  static const calendar = '/calendar';
   static const my = '/my';
   static const policyPath = '/my/policy/:kind';
   static const classPath = '/classes/:classId';
@@ -23,6 +24,7 @@ abstract final class AppRoutes {
   static const classReviewPath = '/classes/:classId/review';
   static const reviewSessionPath = '/classes/:classId/review/session';
   static const reviewDetailPath = '/classes/:classId/review/:reviewId';
+  static const classCalendarPath = '/classes/:classId/calendar';
 
   static String policy(String kind) => '/my/policy/$kind';
   static String classDetail(String classId) => '/classes/$classId';
@@ -55,6 +57,7 @@ abstract final class AppRoutes {
   static String solveQuiz(String classId, String quizId) =>
       '/classes/$classId/quizzes/$quizId/solve';
   static String classReview(String classId) => '/classes/$classId/review';
+  static String classCalendar(String classId) => '/classes/$classId/calendar';
   static String reviewDetail(String classId, String reviewId) =>
       '/classes/$classId/review/$reviewId';
 

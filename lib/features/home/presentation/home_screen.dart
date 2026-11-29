@@ -29,7 +29,7 @@ import 'package:tutoring/features/reviews/presentation/controllers/review_provid
 const _assetRoot = 'assets/images/home';
 
 /// 01_Home / 01_Home_Empty: greeting, the day's summary, my classes as book
-/// covers (1 / 2 / 3 columns), and the 홈·마이 tabs below desktop.
+/// covers (1 / 2 / 3 columns), and the 홈·캘린더·마이 tabs below desktop.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -181,6 +181,13 @@ class _HomeHeader extends StatelessWidget implements PreferredSizeWidget {
       ),
       title: compact ? null : const Text('내 클래스'),
       actions: [
+        // Below desktop the 캘린더 tab in the bottom bar does this.
+        if (context.screenType == ScreenType.desktop)
+          _AssetIconButton(
+            asset: '$_assetRoot/calendar.svg',
+            tooltip: '캘린더',
+            onPressed: () => context.go(AppRoutes.calendar),
+          ),
         _BellButton(userId: userId),
         _AssetIconButton(
           asset: '$_assetRoot/search.svg',

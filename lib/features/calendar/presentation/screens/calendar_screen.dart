@@ -1,0 +1,256 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:go_router/go_router.dart';
+import 'package:tutoring/core/router/app_routes.dart';
+import 'package:tutoring/core/theme/app_colors.dart';
+import 'package:tutoring/core/theme/app_tokens.dart';
+import 'package:tutoring/core/widgets/app_page_frame.dart';
+import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
+import 'package:tutoring/features/auth/domain/entities/user_role.dart';
+import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
+import 'package:tutoring/features/calendar/domain/entities/calendar_entry.dart';
+import 'package:tutoring/features/calendar/presentation/controllers/calendar_entries.dart';
+import 'package:tutoring/features/calendar/presentation/controllers/calendar_providers.dart';
+import 'package:tutoring/features/calendar/presentation/widgets/calendar_day_list.dart';
+import 'package:tutoring/features/calendar/presentation/widgets/calendar_month_view.dart';
+import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
+import 'package:tutoring/features/classes/presentation/widgets/class_menu.dart';
+import 'package:tutoring/features/home/presentation/controllers/home_summary.dart';
+import 'package:tutoring/features/home/presentation/widgets/home_bottom_nav.dart';
+
+const _classAssetRoot = 'assets/images/classes';
+
+/// Month calendar with the selected day's entries underneath.
+///
+/// Without a [classId] it is the 캘린더 tab next to 홈 and 마이; with one it
+/// is the 일정 page of that class and carries the class menu. Figma Page 2
+/// has no calendar frame, so it is composed from the Page 2 cards.
+class CalendarScreen extends ConsumerStatefulWidget {
+  const CalendarScreen({super.key, this.classId});
+
+  final String? classId;
+
+  static const holidayRetryKey = Key('calendar-holiday-retry');
+
+  @override
+  ConsumerState<CalendarScreen> createState() => _CalendarScreenState();
+}
+
+class _CalendarScreenState extends ConsumerState<CalendarScreen> {
+  /// Null until the user moves; the calendar then follows today.
+  DateTime? _focusedDay;
+  DateTime? _selectedDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(authStateProvider).asData?.value;
+    if (user == null) {
+      return const Scaffold(
+        backgroundColor: AppColors.background,
+        body: Center(child: CircularProgressIndicator(color: AppColors.coral)),
+      );
+    }
+
+    final today = dayOnly(ref.watch(homeClockProvider)());
+    final focusedDay = _focusedDay ?? today;
+    final selectedDay = _selectedDay ?? today;
+
+    final years = visibleYears(focusedDay);
+    final holidayStates = [
+      for (final year in years) ref.watch(holidaysProvider(year)),
+    ];
+    final entriesByDay = groupEntriesByDay([
+      for (final state in holidayStates)
+        for (final holiday in state.asData?.value ?? const [])
+          CalendarEntry.fromHoliday(holiday),
+    ]);
+    final holidaysFailed = holidayStates.any((state) => state.hasError);
+
+    final classId = widget.classId;
+    final body = AppPageBody(
+      children: [
+        if (classId != null) ...[
+          const AppPageHeading(
+            title: '일정',
+            subtitle: '날짜를 누르면 그날의 일정을 볼 수 있어요.',
+          ),
+          const SizedBox(height: AppSpacing.xl),
+        ],
+        _MonthCard(
+          child: CalendarMonthView(
+            focusedDay: focusedDay,
+            selectedDay: selectedDay,
+            today: today,
+            entriesByDay: entriesByDay,
+            onDaySelected:
+                (selected, focused) => setState(() {
+                  _selectedDay = selected;
+                  _focusedDay = focused;
+                }),
+            onMonthChanged: (month) => setState(() => _focusedDay = month),
+          ),
+        ),
+        if (holidaysFailed) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _HolidayNotice(
+            onRetry: () {
+              for (final year in years) {
+                ref.invalidate(holidaysProvider(year));
+              }
+            },
+          ),
+        ],
+        const SizedBox(height: AppSpacing.xl),
+        CalendarDayList(
+          day: selectedDay,
+          isToday: selectedDay == today,
+          entries: entriesByDay[selectedDay] ?? const [],
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        const Text(
+          '공휴일 정보 · Nager.Date 오픈소스 API',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.textFaint, fontSize: 12),
+        ),
+      ],
+    );
+
+    if (classId == null) {
+      return AppResponsiveScaffold(
+        leading: IconButton(
+          tooltip: '홈으로',
+          onPressed: () => context.go(AppRoutes.home),
+          icon: const Icon(Icons.arrow_back),
+        ),
+        title: const Text('캘린더'),
+        body: body,
+        bottomNavigationBar:
+            context.screenType == ScreenType.desktop
+                ? null
+                : const HomeBottomNav(selected: HomeTab.calendar),
+      );
+    }
+
+    final studyClass = ref.watch(studyClassProvider(classId)).asData?.value;
+    final role = ref.watch(userProfileProvider(user.uid)).asData?.value?.role;
+    final isTutor =
+        studyClass != null &&
+        role == UserRole.tutor &&
+        user.uid == studyClass.tutorId;
+    return AppResponsiveScaffold(
+      menu:
+          studyClass == null
+              ? null
+              : isTutor
+              ? TutorClassMenu(
+                studyClass: studyClass,
+                selected: ClassMenuItem.calendar,
+              )
+              : StudentClassMenu(
+                studyClass: studyClass,
+                selected: ClassMenuItem.calendar,
+              ),
+      menuIcon: SvgPicture.asset('$_classAssetRoot/menu.svg', width: 18),
+      title: _ClassTitle(title: studyClass?.title ?? '일정'),
+      body: body,
+    );
+  }
+}
+
+/// White card around the month grid; tighter padding on mobile so seven
+/// columns keep a comfortable width.
+class _MonthCard extends StatelessWidget {
+  const _MonthCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = context.screenType == ScreenType.mobile;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        compact ? AppSpacing.xs : AppSpacing.md,
+        AppSpacing.xs,
+        compact ? AppSpacing.xs : AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Shown when the holiday service did not answer; the calendar itself keeps
+/// working.
+class _HolidayNotice extends StatelessWidget {
+  const _HolidayNotice({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.only(left: AppSpacing.md, right: AppSpacing.xxs),
+    decoration: BoxDecoration(
+      color: AppColors.noteMemo,
+      border: Border.all(color: AppColors.border),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.info_outline, size: 18, color: AppColors.homeBrown),
+        const SizedBox(width: AppSpacing.xs),
+        const Expanded(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Text(
+              '공휴일 정보를 불러오지 못했어요.',
+              style: TextStyle(color: AppColors.homeBrown, fontSize: 13),
+            ),
+          ),
+        ),
+        TextButton(
+          key: CalendarScreen.holidayRetryKey,
+          onPressed: onRetry,
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.homeBrown,
+            minimumSize: const Size(64, AppLayout.minTouchHeight),
+          ),
+          child: const Text(
+            '다시 시도',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ClassTitle extends StatelessWidget {
+  const _ClassTitle({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 8,
+        height: 8,
+        decoration: const BoxDecoration(
+          color: AppColors.coral,
+          shape: BoxShape.circle,
+        ),
+      ),
+      const SizedBox(width: AppSpacing.xs),
+      Flexible(
+        child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+    ],
+  );
+}

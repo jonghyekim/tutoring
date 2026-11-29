@@ -4,10 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
 
-enum HomeTab { home, my }
+enum HomeTab { home, calendar, my }
 
-/// 홈 · 마이 tabs shared by the home and 마이 screens; shown below desktop
-/// only (desktop reaches 마이 through the avatar menu).
+/// 홈 · 캘린더 · 마이 tabs shared by those three screens; shown below
+/// desktop only (desktop reaches 캘린더 and 마이 from the home header).
 class HomeBottomNav extends StatelessWidget {
   const HomeBottomNav({super.key, required this.selected});
 
@@ -37,6 +37,17 @@ class HomeBottomNav extends StatelessWidget {
                       selected == HomeTab.home
                           ? null
                           : () => context.go(AppRoutes.home),
+                ),
+              ),
+              Expanded(
+                child: _BottomNavItem(
+                  asset: '$_assetRoot/calendar.svg',
+                  label: '캘린더',
+                  selected: selected == HomeTab.calendar,
+                  onTap:
+                      selected == HomeTab.calendar
+                          ? null
+                          : () => context.go(AppRoutes.calendar),
                 ),
               ),
               Expanded(

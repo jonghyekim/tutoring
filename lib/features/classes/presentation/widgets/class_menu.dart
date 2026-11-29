@@ -18,12 +18,12 @@ import 'package:tutoring/features/quizzes/domain/entities/quiz_attempt.dart';
 
 /// Destinations inside a class. Screens pass the one they show so the menu
 /// highlights it.
-enum ClassMenuItem { home, notes, quizzes, review }
+enum ClassMenuItem { home, notes, quizzes, review, calendar }
 
 /// Class menu for students (04_Class_Drawer_Open). Give it to
 /// `AppResponsiveScaffold.menu`; it is a drawer on mobile and tablet and a
 /// sidebar on desktop. Badges show published notes, quizzes still to solve
-/// and review items still pending.
+/// and review items still pending; 일정 opens the class calendar.
 class StudentClassMenu extends ConsumerWidget {
   const StudentClassMenu({
     super.key,
@@ -127,6 +127,18 @@ class StudentClassMenu extends ConsumerWidget {
                 path: AppRoutes.classReview(classId),
               ),
         ),
+        AppMenuTile(
+          icon: Icons.calendar_month_outlined,
+          label: '일정',
+          selected: selected == ClassMenuItem.calendar,
+          onTap:
+              () => _navigate(
+                context,
+                current: selected,
+                target: ClassMenuItem.calendar,
+                path: AppRoutes.classCalendar(classId),
+              ),
+        ),
       ],
       footer: [
         AppMenuTile(
@@ -141,8 +153,9 @@ class StudentClassMenu extends ConsumerWidget {
 }
 
 /// Class menu for the tutor who owns the class: quick "새 노트 작성", home,
-/// notes and quizzes with counts, class info and "나가기" (back to my
-/// classes). Review has no tutor meaning yet, so it is not listed.
+/// notes and quizzes with counts, the class calendar, class info and
+/// "나가기" (back to my classes). Review has no tutor meaning yet, so it is
+/// not listed.
 class TutorClassMenu extends ConsumerWidget {
   const TutorClassMenu({
     super.key,
@@ -206,6 +219,18 @@ class TutorClassMenu extends ConsumerWidget {
                 current: selected,
                 target: ClassMenuItem.quizzes,
                 path: AppRoutes.tutorQuizzes(classId),
+              ),
+        ),
+        AppMenuTile(
+          icon: Icons.calendar_month_outlined,
+          label: '일정',
+          selected: selected == ClassMenuItem.calendar,
+          onTap:
+              () => _navigate(
+                context,
+                current: selected,
+                target: ClassMenuItem.calendar,
+                path: AppRoutes.classCalendar(classId),
               ),
         ),
       ],

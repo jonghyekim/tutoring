@@ -6,6 +6,7 @@ import 'package:tutoring/features/auth/presentation/screens/login_screen.dart';
 import 'package:tutoring/features/auth/presentation/screens/onboarding_screen.dart';
 import 'package:tutoring/features/auth/presentation/screens/register_screen.dart';
 import 'package:tutoring/features/auth/presentation/screens/role_selection_screen.dart';
+import 'package:tutoring/features/calendar/presentation/screens/calendar_screen.dart';
 import 'package:tutoring/features/classes/presentation/screens/class_home_screen.dart';
 import 'package:tutoring/features/classes/presentation/screens/discover_classes_screen.dart';
 import 'package:tutoring/features/home/presentation/home_screen.dart';
@@ -44,6 +45,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final protected =
           state.matchedLocation == AppRoutes.home ||
           state.matchedLocation == AppRoutes.discover ||
+          state.matchedLocation == AppRoutes.calendar ||
           state.matchedLocation == AppRoutes.roleSelection ||
           state.matchedLocation.startsWith('/classes/') ||
           state.matchedLocation.startsWith('/my');
@@ -75,6 +77,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.discover,
         builder: (_, _) => const DiscoverClassesScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.calendar,
+        builder: (_, _) => const CalendarScreen(),
       ),
       GoRoute(path: AppRoutes.my, builder: (_, _) => const MyScreen()),
       GoRoute(
@@ -164,6 +170,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder:
             (_, state) =>
                 ClassReviewScreen(classId: state.pathParameters['classId']!),
+      ),
+      GoRoute(
+        path: AppRoutes.classCalendarPath,
+        builder:
+            (_, state) =>
+                CalendarScreen(classId: state.pathParameters['classId']!),
       ),
       // `session` must be registered before `:reviewId` so it is not read as an id.
       GoRoute(

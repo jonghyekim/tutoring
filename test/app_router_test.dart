@@ -10,6 +10,7 @@ import 'package:tutoring/features/auth/domain/entities/user_role.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/auth/presentation/screens/login_screen.dart';
 import 'package:tutoring/features/auth/presentation/screens/role_selection_screen.dart';
+import 'package:tutoring/features/calendar/presentation/screens/calendar_screen.dart';
 import 'package:tutoring/features/classes/presentation/screens/discover_classes_screen.dart';
 import 'package:tutoring/features/home/presentation/home_screen.dart';
 
@@ -90,6 +91,47 @@ void main() {
     await _go(tester, AppRoutes.home);
 
     expect(find.byType(LoginScreen), findsOneWidget);
+  });
+
+  testWidgets('signed-out users are sent to login from the calendar', (
+    tester,
+  ) async {
+    await tester.pumpAtSize(
+      _app([
+        ...signedInOverrides(user: tuteeUser),
+        authRepositoryProvider.overrideWithValue(
+          FakeAuthRepository(user: null),
+        ),
+      ]),
+      TestScreenSizes.tablet,
+    );
+    await _go(tester, AppRoutes.calendar);
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(CalendarScreen), findsNothing);
+  });
+
+  testWidgets('the calendar routes open the tab and the class calendar', (
+    tester,
+  ) async {
+    await tester.pumpAtSize(
+      _app(signedInOverrides(user: tuteeUser, role: UserRole.tutee)),
+      TestScreenSizes.tablet,
+    );
+
+    await _go(tester, AppRoutes.calendar);
+    expect(
+      tester.widget<CalendarScreen>(find.byType(CalendarScreen)).classId,
+      isNull,
+    );
+
+    await _go(tester, AppRoutes.classCalendar('class-1'));
+    // The replaced page stays mounted until its (invisible) transition ends.
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      tester.widget<CalendarScreen>(find.byType(CalendarScreen)).classId,
+      'class-1',
+    );
   });
 
   testWidgets('pushing a route reflects its path in the URL bar', (

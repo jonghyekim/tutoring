@@ -29,4 +29,7 @@ abstract final class AppColors {
   static const noteCode = Color(0xFF211C1A);
   static const noteHighlight = Color(0xFFFFF1E9);
   static const noteMemo = Color(0xFFFFF6F1);
+
+  // Calendar: Sundays and public holidays.
+  static const holiday = Color(0xFFD9483B);
 }

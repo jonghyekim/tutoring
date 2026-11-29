@@ -11,6 +11,10 @@ import 'package:tutoring/features/auth/domain/entities/user_profile.dart';
 import 'package:tutoring/features/auth/domain/entities/user_role.dart';
 import 'package:tutoring/features/auth/domain/repositories/auth_repository.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
+import 'package:tutoring/features/calendar/data/calendar_data_providers.dart';
+import 'package:tutoring/features/calendar/domain/entities/holiday.dart';
+import 'package:tutoring/features/calendar/domain/errors/holiday_exception.dart';
+import 'package:tutoring/features/calendar/domain/repositories/holiday_repository.dart';
 import 'package:tutoring/features/classes/domain/entities/study_class.dart';
 import 'package:tutoring/features/classes/domain/repositories/class_repository.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
@@ -922,6 +926,33 @@ class FakeNotificationRepository implements NotificationRepository {
   }
 }
 
+/// Korean public holidays around the end of 2026 and the start of 2027.
+List<Holiday> sampleHolidays() => [
+  Holiday(date: DateTime(2026, 10, 9), name: '한글날'),
+  Holiday(date: DateTime(2026, 12, 25), name: '크리스마스'),
+  Holiday(date: DateTime(2027, 1, 1), name: '새해'),
+];
+
+/// In-memory holidays, so no test reaches the network. [requestedYears]
+/// records every call; [fail] makes each call throw until it is set back.
+class FakeHolidayRepository implements HolidayRepository {
+  FakeHolidayRepository({List<Holiday>? holidays, this.fail = false})
+    : holidays = holidays ?? sampleHolidays();
+
+  final List<Holiday> holidays;
+  bool fail;
+  final List<int> requestedYears = [];
+
+  @override
+  Future<List<Holiday>> getHolidays(int year) async {
+    requestedYears.add(year);
+    if (fail) throw const HolidayException('offline');
+    return holidays
+        .where((holiday) => holiday.date.year == year)
+        .toList(growable: false);
+  }
+}
+
 /// Provider overrides that replace every repository with a fake; the shape
 /// behind [buildSignedInApp], exposed for tests that need the real router.
 List<Override> signedInOverrides({
@@ -942,6 +973,7 @@ List<Override> signedInOverrides({
   List<AppNotification>? notifications,
   FakeNotificationRepository? notificationRepository,
   AiAssistantRepository? aiAssistantRepository,
+  HolidayRepository? holidayRepository,
   List<Override> extraOverrides = const [],
   List<String>? log,
   bool failReauth = false,
@@ -949,6 +981,9 @@ List<Override> signedInOverrides({
   ...extraOverrides,
   aiAssistantRepositoryProvider.overrideWithValue(
     aiAssistantRepository ?? FakeAiAssistantRepository(),
+  ),
+  holidayRepositoryProvider.overrideWithValue(
+    holidayRepository ?? FakeHolidayRepository(),
   ),
   notificationRepositoryProvider.overrideWithValue(
     notificationRepository ??
@@ -1030,6 +1065,7 @@ Widget buildSignedInApp({
   List<AppNotification>? notifications,
   FakeNotificationRepository? notificationRepository,
   AiAssistantRepository? aiAssistantRepository,
+  HolidayRepository? holidayRepository,
   List<Override> extraOverrides = const [],
   List<String>? log,
   bool failReauth = false,
@@ -1052,6 +1088,7 @@ Widget buildSignedInApp({
     notifications: notifications,
     notificationRepository: notificationRepository,
     aiAssistantRepository: aiAssistantRepository,
+    holidayRepository: holidayRepository,
     extraOverrides: extraOverrides,
     log: log,
     failReauth: failReauth,
