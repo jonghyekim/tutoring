@@ -7,6 +7,7 @@ import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
 import 'package:tutoring/core/widgets/app_date_picker.dart';
 import 'package:tutoring/core/widgets/app_page_frame.dart';
+import 'package:tutoring/core/widgets/app_picker_field.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/home/presentation/controllers/home_summary.dart';
 import 'package:tutoring/features/notes/domain/entities/note_block.dart';
@@ -455,76 +456,14 @@ class _DueDateField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Material(
-          color: AppColors.surface,
-          shape: RoundedRectangleBorder(
-            side: const BorderSide(color: AppColors.border),
-            borderRadius: BorderRadius.circular(AppRadius.field),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: TutorQuizEditorScreen.dueDateFieldKey,
-            onTap: onPick,
-            hoverColor: AppColors.softGray,
-            mouseCursor: SystemMouseCursors.click,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 56),
-              child: Padding(
-                padding: const EdgeInsets.only(left: 16, right: 4),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.event_outlined,
-                      size: 20,
-                      color: AppColors.textSecondary,
-                    ),
-                    const SizedBox(width: 12),
-                    const Text(
-                      '마감일',
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 14,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        due == null ? '없음' : '${dayTitle(due)}까지',
-                        textAlign: TextAlign.end,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color:
-                              due == null
-                                  ? AppColors.textFaint
-                                  : AppColors.homeInk,
-                          fontSize: 15,
-                          fontWeight:
-                              due == null ? FontWeight.w400 : FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    if (due == null)
-                      const SizedBox(
-                        width: 48,
-                        child: Icon(
-                          Icons.chevron_right,
-                          size: 20,
-                          color: AppColors.textFaint,
-                        ),
-                      )
-                    else
-                      IconButton(
-                        tooltip: TutorQuizEditorScreen.dueDateClearTooltip,
-                        onPressed: onClear,
-                        icon: const Icon(Icons.close, size: 18),
-                        color: AppColors.textSecondary,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        AppPickerField(
+          key: TutorQuizEditorScreen.dueDateFieldKey,
+          icon: Icons.event_outlined,
+          label: '마감일',
+          value: due == null ? null : '${dayTitle(due)}까지',
+          onTap: onPick,
+          onClear: onClear,
+          clearTooltip: TutorQuizEditorScreen.dueDateClearTooltip,
         ),
         const SizedBox(height: 6),
         const Padding(

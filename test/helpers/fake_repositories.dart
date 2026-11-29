@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tutoring/core/theme/app_scroll_behavior.dart';
@@ -12,8 +14,10 @@ import 'package:tutoring/features/auth/domain/entities/user_role.dart';
 import 'package:tutoring/features/auth/domain/repositories/auth_repository.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/calendar/data/calendar_data_providers.dart';
+import 'package:tutoring/features/calendar/domain/entities/class_event.dart';
 import 'package:tutoring/features/calendar/domain/entities/holiday.dart';
 import 'package:tutoring/features/calendar/domain/errors/holiday_exception.dart';
+import 'package:tutoring/features/calendar/domain/repositories/class_event_repository.dart';
 import 'package:tutoring/features/calendar/domain/repositories/holiday_repository.dart';
 import 'package:tutoring/features/classes/domain/entities/study_class.dart';
 import 'package:tutoring/features/classes/domain/repositories/class_repository.dart';
@@ -975,6 +979,79 @@ class FakeHolidayRepository implements HolidayRepository {
   }
 }
 
+ClassEvent sampleEvent({
+  required String id,
+  required DateTime startAt,
+  String title = '3주차 스터디 모임',
+  String memo = '',
+  bool allDay = true,
+  String classId = 'class-1',
+}) => ClassEvent(
+  id: id,
+  classId: classId,
+  title: title,
+  memo: memo,
+  startAt: startAt,
+  allDay: allDay,
+  createdBy: tutorUser.uid,
+  createdAt: testDate,
+  updatedAt: testDate,
+);
+
+/// In-memory class events. Like Firestore, a write reaches everyone who is
+/// watching the class; writes are also recorded in [log].
+class FakeClassEventRepository implements ClassEventRepository {
+  FakeClassEventRepository({
+    List<ClassEvent> events = const [],
+    List<String>? log,
+    this.failWrites = false,
+  }) : events = [...events],
+       log = log ?? [];
+
+  final List<ClassEvent> events;
+  final List<String> log;
+  bool failWrites;
+  final _changes = StreamController<void>.broadcast();
+  var _nextId = 1;
+
+  List<ClassEvent> _eventsOf(String classId) =>
+      events.where((event) => event.classId == classId).toList()
+        ..sort((a, b) => a.startAt.compareTo(b.startAt));
+
+  @override
+  Stream<List<ClassEvent>> watchClassEvents(String classId) =>
+      Stream.multi((controller) {
+        controller.add(_eventsOf(classId));
+        final subscription = _changes.stream.listen(
+          (_) => controller.add(_eventsOf(classId)),
+        );
+        controller.onCancel = subscription.cancel;
+      });
+
+  @override
+  Future<String> saveEvent(ClassEvent event) async {
+    if (failWrites) throw StateError('permission-denied');
+    final id = event.id.isEmpty ? 'event-new-${_nextId++}' : event.id;
+    events
+      ..removeWhere((item) => item.id == id)
+      ..add(event.copyWith(id: id));
+    log.add('events.save:$id');
+    _changes.add(null);
+    return id;
+  }
+
+  @override
+  Future<void> deleteEvent({
+    required String classId,
+    required String eventId,
+  }) async {
+    if (failWrites) throw StateError('permission-denied');
+    events.removeWhere((item) => item.id == eventId);
+    log.add('events.delete:$eventId');
+    _changes.add(null);
+  }
+}
+
 /// Provider overrides that replace every repository with a fake; the shape
 /// behind [buildSignedInApp], exposed for tests that need the real router.
 List<Override> signedInOverrides({
@@ -997,6 +1074,8 @@ List<Override> signedInOverrides({
   FakeNotificationRepository? notificationRepository,
   AiAssistantRepository? aiAssistantRepository,
   HolidayRepository? holidayRepository,
+  List<ClassEvent>? events,
+  FakeClassEventRepository? classEventRepository,
   List<Override> extraOverrides = const [],
   List<String>? log,
   bool failReauth = false,
@@ -1007,6 +1086,10 @@ List<Override> signedInOverrides({
   ),
   holidayRepositoryProvider.overrideWithValue(
     holidayRepository ?? FakeHolidayRepository(),
+  ),
+  classEventRepositoryProvider.overrideWithValue(
+    classEventRepository ??
+        FakeClassEventRepository(events: events ?? const [], log: log),
   ),
   notificationRepositoryProvider.overrideWithValue(
     notificationRepository ??
@@ -1091,6 +1174,8 @@ Widget buildSignedInApp({
   FakeNotificationRepository? notificationRepository,
   AiAssistantRepository? aiAssistantRepository,
   HolidayRepository? holidayRepository,
+  List<ClassEvent>? events,
+  FakeClassEventRepository? classEventRepository,
   List<Override> extraOverrides = const [],
   List<String>? log,
   bool failReauth = false,
@@ -1115,6 +1200,8 @@ Widget buildSignedInApp({
     notificationRepository: notificationRepository,
     aiAssistantRepository: aiAssistantRepository,
     holidayRepository: holidayRepository,
+    events: events,
+    classEventRepository: classEventRepository,
     extraOverrides: extraOverrides,
     log: log,
     failReauth: failReauth,

@@ -6,8 +6,9 @@ import 'package:tutoring/features/calendar/domain/entities/holiday.dart';
 DateTime dayOnly(DateTime date) => DateTime(date.year, date.month, date.day);
 
 /// What a line in the calendar stands for. The order is the order within a
-/// day.
-enum CalendarEntryKind { holiday, quizDue }
+/// day: the holiday, what happens during the day, then what is due by its
+/// end.
+enum CalendarEntryKind { holiday, classEvent, quizDue }
 
 /// One line of one day in the calendar.
 class CalendarEntry {
@@ -18,6 +19,8 @@ class CalendarEntry {
     this.classId,
     this.className,
     this.targetId,
+    this.time,
+    this.note,
   });
 
   factory CalendarEntry.fromHoliday(Holiday holiday) => CalendarEntry(
@@ -36,8 +39,16 @@ class CalendarEntry {
   final String? classId;
   final String? className;
 
-  /// What opening the entry leads to: the quiz id for [CalendarEntryKind.quizDue].
+  /// What opening the entry leads to: the quiz id for
+  /// [CalendarEntryKind.quizDue], the event id for
+  /// [CalendarEntryKind.classEvent].
   final String? targetId;
+
+  /// When it starts, for an entry at a set time; null for a whole-day one.
+  final DateTime? time;
+
+  /// Extra text under the title (the memo of a class event).
+  final String? note;
 
   /// Whether tapping the entry can open something.
   bool get canOpen => classId != null && targetId != null;

@@ -26,6 +26,24 @@ service cloud.firestore {
           request.auth.uid;
     }
 
+    // classes/{classId}/events/{eventId}: one entry of the class calendar.
+    // The length limits are generous on purpose; the app's input fields are
+    // stricter (60 / 500 characters).
+    function isValidEvent(classId) {
+      let data = request.resource.data;
+      return data.classId == classId &&
+        data.title is string &&
+        data.title.size() > 0 &&
+        data.title.size() <= 200 &&
+        data.memo is string &&
+        data.memo.size() <= 2000 &&
+        data.startAt is timestamp &&
+        data.allDay is bool &&
+        data.createdBy is string &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // Optional quiz deadline: absent, null or a timestamp.
     function hasValidDueAt() {
       return !('dueAt' in request.resource.data) ||
@@ -210,6 +228,18 @@ service cloud.firestore {
             )
           );
         allow update: if false;
+        allow delete: if isClassTutor(classId);
+      }
+
+      // Class calendar: the tutor schedules, every member reads.
+      match /events/{eventId} {
+        allow read: if isClassMember(classId) || isClassTutor(classId);
+        allow create: if isClassTutor(classId) &&
+          isValidEvent(classId) &&
+          request.resource.data.createdBy == request.auth.uid;
+        allow update: if isClassTutor(classId) &&
+          isValidEvent(classId) &&
+          request.resource.data.createdBy == resource.data.createdBy;
         allow delete: if isClassTutor(classId);
       }
 

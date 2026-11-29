@@ -11,4 +11,5 @@ abstract final class FirebasePaths {
   static const quizAttempts = 'quizAttempts';
   static const reviews = 'reviews';
   static const notifications = 'notifications';
+  static const events = 'events';
 }

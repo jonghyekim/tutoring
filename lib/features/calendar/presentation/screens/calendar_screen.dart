@@ -10,11 +10,13 @@ import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
 import 'package:tutoring/features/auth/domain/entities/user_role.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/calendar/domain/entities/calendar_entry.dart';
+import 'package:tutoring/features/calendar/domain/entities/class_event.dart';
 import 'package:tutoring/features/calendar/presentation/controllers/calendar_entries.dart';
 import 'package:tutoring/features/calendar/presentation/controllers/calendar_providers.dart';
 import 'package:tutoring/features/calendar/presentation/widgets/calendar_day_list.dart';
 import 'package:tutoring/features/calendar/presentation/widgets/calendar_entry_style.dart';
 import 'package:tutoring/features/calendar/presentation/widgets/calendar_month_view.dart';
+import 'package:tutoring/features/calendar/presentation/widgets/class_event_sheet.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/classes/presentation/widgets/class_menu.dart';
 import 'package:tutoring/features/home/presentation/controllers/home_summary.dart';
@@ -24,15 +26,18 @@ const _classAssetRoot = 'assets/images/classes';
 
 /// Month calendar with the selected day's entries underneath.
 ///
-/// Without a [classId] it is the 캘린더 tab next to 홈 and 마이; with one it
-/// is the 일정 page of that class and carries the class menu. Figma Page 2
-/// has no calendar frame, so it is composed from the Page 2 cards.
+/// Without a [classId] it is the 캘린더 tab next to 홈 and 마이 and only
+/// shows what the classes scheduled; with one it is the 일정 page of that
+/// class, carries the class menu, and lets the class tutor add, change and
+/// delete events. Figma Page 2 has no calendar frame, so it is composed from
+/// the Page 2 cards.
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key, this.classId});
 
   final String? classId;
 
   static const holidayRetryKey = Key('calendar-holiday-retry');
+  static const addEventKey = Key('calendar-add-event');
 
   @override
   ConsumerState<CalendarScreen> createState() => _CalendarScreenState();
@@ -42,6 +47,37 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   /// Null until the user moves; the calendar then follows today.
   DateTime? _focusedDay;
   DateTime? _selectedDay;
+
+  /// Selects [day] and turns to its month.
+  void _showDay(DateTime day) => setState(() {
+    _selectedDay = day;
+    _focusedDay = day;
+  });
+
+  /// Opens the add / edit form and afterwards shows the day the event is on.
+  Future<void> _openEventSheet({
+    required String classId,
+    required String userId,
+    required DateTime day,
+    ClassEvent? event,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await showClassEventSheet(
+      context,
+      classId: classId,
+      userId: userId,
+      initialDay: day,
+      event: event,
+    );
+    if (result == null || !mounted) return;
+    final saved = result.outcome == ClassEventSheetOutcome.saved;
+    if (saved) _showDay(result.day);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(saved ? '일정을 저장했어요.' : '일정을 삭제했어요.')),
+      );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +114,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         for (final item in ref.watch(calendarClassesProvider(scope)))
           if (item.tutorId == user.uid) item.id,
     };
+    // Events are managed in the class calendar by that class's tutor only.
+    final canEditEvents = classId != null && tutoredClassIds.contains(classId);
+    bool canOpen(CalendarEntry entry) => switch (entry.kind) {
+      CalendarEntryKind.holiday => false,
+      CalendarEntryKind.classEvent => canEditEvents && entry.canOpen,
+      CalendarEntryKind.quizDue => entry.canOpen,
+    };
     void openEntry(CalendarEntry entry) {
       final entryClassId = entry.classId;
       final targetId = entry.targetId;
@@ -85,6 +128,21 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       switch (entry.kind) {
         case CalendarEntryKind.holiday:
           return;
+        case CalendarEntryKind.classEvent:
+          final events =
+              ref.read(classEventsProvider(entryClassId)).asData?.value ??
+              const <ClassEvent>[];
+          for (final event in events) {
+            if (event.id == targetId) {
+              _openEventSheet(
+                classId: entryClassId,
+                userId: user.uid,
+                day: entry.day,
+                event: event,
+              );
+              return;
+            }
+          }
         case CalendarEntryKind.quizDue:
           context.push(
             tutoredClassIds.contains(entryClassId)
@@ -94,12 +152,31 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       }
     }
 
+    final compact = context.screenType == ScreenType.mobile;
+    final VoidCallback? addEvent =
+        canEditEvents
+            ? () => _openEventSheet(
+              classId: classId,
+              userId: user.uid,
+              day: selectedDay,
+            )
+            : null;
+
     final body = AppPageBody(
       children: [
         if (classId != null) ...[
-          const AppPageHeading(
+          AppPageHeading(
             title: '일정',
             subtitle: '날짜를 누르면 그날의 일정을 볼 수 있어요.',
+            // On mobile the same action is the button pinned at the bottom.
+            action:
+                addEvent == null || compact
+                    ? null
+                    : AppHeadingButton(
+                      key: CalendarScreen.addEventKey,
+                      label: '일정 추가',
+                      onPressed: addEvent,
+                    ),
           ),
           const SizedBox(height: AppSpacing.xl),
         ],
@@ -139,6 +216,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           isToday: selectedDay == today,
           entries: entriesByDay[selectedDay] ?? const [],
           showClassNames: classId == null,
+          canOpen: canOpen,
           onOpen: openEntry,
         ),
         const SizedBox(height: AppSpacing.xl),
@@ -169,6 +247,27 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final studyClass = ref.watch(studyClassProvider(classId)).asData?.value;
     final isTutor = tutoredClassIds.contains(classId);
     return AppResponsiveScaffold(
+      bottomBar:
+          addEvent == null || !compact
+              ? null
+              : FilledButton.icon(
+                key: CalendarScreen.addEventKey,
+                onPressed: addEvent,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.coral,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(AppLayout.minTouchHeight),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('일정 추가'),
+              ),
       menu:
           studyClass == null
               ? null

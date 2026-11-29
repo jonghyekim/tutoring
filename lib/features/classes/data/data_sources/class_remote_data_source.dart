@@ -196,6 +196,7 @@ class ClassRemoteDataSource {
     final quizzes = await classReference.collection(FirebasePaths.quizzes).get();
     final notifications =
         await classReference.collection(FirebasePaths.notifications).get();
+    final events = await classReference.collection(FirebasePaths.events).get();
 
     final contentReferences = <DocumentReference<Map<String, dynamic>>>[];
     for (final note in notes.docs) {
@@ -210,6 +211,7 @@ class ClassRemoteDataSource {
       contentReferences.add(quiz.reference);
     }
     contentReferences.addAll(notifications.docs.map((item) => item.reference));
+    contentReferences.addAll(events.docs.map((item) => item.reference));
     await _deleteReferences(contentReferences);
 
     final membershipReferences = <DocumentReference<Map<String, dynamic>>>[

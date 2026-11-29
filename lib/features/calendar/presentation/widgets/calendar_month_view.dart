@@ -11,7 +11,8 @@ import 'package:tutoring/features/calendar/presentation/widgets/calendar_entry_s
 
 /// Month grid (table_calendar) under a title row with 오늘 and the previous /
 /// next month buttons. Sundays and holidays are red; a day with entries shows
-/// dots on mobile and the first entry's title on tablet and desktop.
+/// a dot per kind of entry on mobile and the first entry's title on tablet and
+/// desktop.
 class CalendarMonthView extends StatefulWidget {
   const CalendarMonthView({
     super.key,
@@ -294,28 +295,33 @@ class _DayCellState extends State<_DayCell> {
   }
 }
 
-/// Mobile: up to three dots, one per entry, in the entry's colour.
+/// Mobile: one dot per kind of entry on the day, in the kind's colour, so a
+/// deadline stays visible next to several events.
 class _EntryDots extends StatelessWidget {
   const _EntryDots({required this.entries});
 
   final List<CalendarEntry> entries;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      for (final entry in entries.take(3))
-        Container(
-          width: 5,
-          height: 5,
-          margin: const EdgeInsets.symmetric(horizontal: 1.5),
-          decoration: BoxDecoration(
-            color: entry.kind.color,
-            shape: BoxShape.circle,
-          ),
-        ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final kinds = {for (final entry in entries) entry.kind};
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final kind in CalendarEntryKind.values)
+          if (kinds.contains(kind))
+            Container(
+              width: 5,
+              height: 5,
+              margin: const EdgeInsets.symmetric(horizontal: 1.5),
+              decoration: BoxDecoration(
+                color: kind.color,
+                shape: BoxShape.circle,
+              ),
+            ),
+      ],
+    );
+  }
 }
 
 /// Tablet and desktop: the first entry's title, "+n" when there are more.

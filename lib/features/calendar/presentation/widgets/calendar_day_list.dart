@@ -12,6 +12,7 @@ class CalendarDayList extends StatelessWidget {
     required this.day,
     required this.isToday,
     required this.entries,
+    required this.canOpen,
     required this.onOpen,
     this.showClassNames = false,
   });
@@ -20,7 +21,10 @@ class CalendarDayList extends StatelessWidget {
   final bool isToday;
   final List<CalendarEntry> entries;
 
-  /// An entry that can be opened (`CalendarEntry.canOpen`) was tapped.
+  /// Whether tapping [CalendarEntry] leads somewhere for this viewer.
+  final bool Function(CalendarEntry entry) canOpen;
+
+  /// An entry that [canOpen] was tapped.
   final ValueChanged<CalendarEntry> onOpen;
 
   /// Adds the class to each line; on when several classes share the list.
@@ -66,7 +70,7 @@ class CalendarDayList extends StatelessWidget {
               key: CalendarDayList.entryKey(entry),
               entry: entry,
               showClassName: showClassNames,
-              onOpen: entry.canOpen ? () => onOpen(entry) : null,
+              onOpen: canOpen(entry) ? () => onOpen(entry) : null,
             ),
           ),
     ],
@@ -115,8 +119,9 @@ class _EmptyDay extends StatelessWidget {
   );
 }
 
-/// One entry: a bar in the kind's colour, the title, and "퀴즈 마감 · 클래스"
-/// underneath. Entries that lead somewhere are tappable and end in a chevron.
+/// One entry: a bar in the kind's colour, the title, "클래스 일정 · 오후 7:00 ·
+/// 클래스" underneath, then the note. Entries that lead somewhere are
+/// tappable and end in a chevron.
 class _EntryTile extends StatelessWidget {
   const _EntryTile({
     super.key,
@@ -132,10 +137,13 @@ class _EntryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final className = entry.className;
-    final caption =
-        showClassName && className != null && className.isNotEmpty
-            ? '${entry.kind.label} · $className'
-            : entry.kind.label;
+    final time = entry.time;
+    final note = entry.note;
+    final caption = [
+      entry.kind.label,
+      if (time != null) timeLabel(time),
+      if (showClassName && className != null && className.isNotEmpty) className,
+    ].join(' · ');
     return Material(
       color: AppColors.surface,
       shape: RoundedRectangleBorder(
@@ -189,6 +197,17 @@ class _EntryTile extends StatelessWidget {
                           fontSize: 12,
                         ),
                       ),
+                      if (note != null && note.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          note,
+                          style: const TextStyle(
+                            color: AppColors.homeMuted,
+                            fontSize: 13,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

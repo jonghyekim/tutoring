@@ -1,8 +1,8 @@
 // Firestore security rules tests. Run against the emulator:
 //   cd firestore_rules_test && npm install && npm run test:emulator
 // Covers the user-owned collections (classMemberships, quizAttempts, reviews),
-// class members, notifications and quiz deadlines, as listed in
-// ARCHITECTURE.md.
+// class members, notifications, quiz deadlines and class calendar events, as
+// listed in ARCHITECTURE.md.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
@@ -13,6 +13,7 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  collection,
   collectionGroup,
   deleteDoc,
   doc,
@@ -419,5 +420,71 @@ describe('classes/{classId}/quizzes dueAt', () => {
     assert.ok(snapshot.data().dueAt instanceof Timestamp);
     await assertFails(updateDoc(quizRef(as(TUTEE), QUIZ_ID), { dueAt: Timestamp.now() }));
     await assertFails(getDoc(quizRef(as(STRANGER), QUIZ_ID)));
+  });
+});
+
+describe('classes/{classId}/events', () => {
+  const EVENT_ID = 'event-1';
+  const eventRef = (db, id = EVENT_ID) => doc(db, 'classes', CLASS_ID, 'events', id);
+  const event = (overrides = {}) => ({
+    classId: CLASS_ID,
+    title: '3주차 스터디 모임',
+    memo: '도서관 3층',
+    startAt: Timestamp.now(),
+    allDay: false,
+    createdBy: TUTOR,
+    createdAt: Timestamp.now(),
+    updatedAt: Timestamp.now(),
+    ...overrides,
+  });
+
+  test('the class tutor adds, changes and deletes an event', async () => {
+    await assertSucceeds(setDoc(eventRef(as(TUTOR)), event()));
+    await assertSucceeds(
+      setDoc(eventRef(as(TUTOR)), event({ title: '장소 변경', allDay: true, memo: '' })),
+    );
+    await assertSucceeds(deleteDoc(eventRef(as(TUTOR))));
+  });
+
+  test('students and strangers cannot write events', async () => {
+    await assertFails(setDoc(eventRef(as(TUTEE)), event({ createdBy: TUTEE })));
+    await assertFails(setDoc(eventRef(as(STRANGER)), event({ createdBy: STRANGER })));
+    await seed((db) => setDoc(eventRef(db), event()));
+    await assertFails(updateDoc(eventRef(as(TUTEE)), { title: '학생이 수정' }));
+    await assertFails(deleteDoc(eventRef(as(TUTEE))));
+  });
+
+  test('members read the events of their class; strangers and guests cannot', async () => {
+    await seed((db) => setDoc(eventRef(db), event()));
+    await assertSucceeds(getDoc(eventRef(as(TUTEE))));
+    await assertSucceeds(getDoc(eventRef(as(TUTOR))));
+    await assertSucceeds(getDocs(query(collection(as(TUTEE), 'classes', CLASS_ID, 'events'))));
+    await assertFails(getDoc(eventRef(as(STRANGER))));
+    await assertFails(getDoc(eventRef(anonymous())));
+  });
+
+  test('every field is validated', async () => {
+    const write = (overrides) => setDoc(eventRef(as(TUTOR)), event(overrides));
+    await assertFails(write({ classId: 'class-2' }));
+    await assertFails(write({ title: '' }));
+    await assertFails(write({ title: 'x'.repeat(201) }));
+    await assertFails(write({ title: 42 }));
+    await assertFails(write({ memo: 'x'.repeat(2001) }));
+    await assertFails(write({ memo: null }));
+    await assertFails(write({ startAt: '2026-12-25' }));
+    await assertFails(write({ allDay: 'yes' }));
+    await assertFails(write({ createdBy: TUTEE }));
+    await assertFails(write({ createdAt: null }));
+    await assertFails(write({ updatedAt: 0 }));
+    // The app's own limits (60 / 500 characters) are well inside the rules.
+    await assertSucceeds(write({ title: '가'.repeat(60), memo: '나'.repeat(500) }));
+  });
+
+  test('an update cannot hand the event to another author', async () => {
+    await seed((db) => setDoc(eventRef(db), event({ createdBy: 'former-tutor' })));
+    await assertSucceeds(
+      setDoc(eventRef(as(TUTOR)), event({ createdBy: 'former-tutor', title: '수정' })),
+    );
+    await assertFails(setDoc(eventRef(as(TUTOR)), event({ createdBy: TUTOR })));
   });
 });
