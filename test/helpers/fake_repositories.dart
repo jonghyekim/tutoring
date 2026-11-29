@@ -4,6 +4,9 @@ import 'package:tutoring/core/theme/app_scroll_behavior.dart';
 import 'package:tutoring/core/theme/app_theme.dart';
 import 'package:tutoring/core/errors/app_exception.dart';
 import 'package:tutoring/features/auth/domain/entities/auth_user.dart';
+import 'package:tutoring/features/ai_assistant/data/ai_assistant_data_providers.dart';
+import 'package:tutoring/features/ai_assistant/domain/entities/ai_chat_message.dart';
+import 'package:tutoring/features/ai_assistant/domain/repositories/ai_assistant_repository.dart';
 import 'package:tutoring/features/auth/domain/entities/user_profile.dart';
 import 'package:tutoring/features/auth/domain/entities/user_role.dart';
 import 'package:tutoring/features/auth/domain/repositories/auth_repository.dart';
@@ -44,6 +47,36 @@ final testDate = DateTime(2026, 11, 7, 9);
 
 const tutorUser = AuthUser(uid: 'tutor-1', email: 'tutor@example.com');
 const tuteeUser = AuthUser(uid: 'tutee-1', email: 'tutee@example.com');
+
+class FakeAiAssistantRepository implements AiAssistantRepository {
+  FakeAiAssistantRepository({
+    this.answer = '노트의 핵심 내용을 바탕으로 설명한 답변입니다.',
+    this.error,
+  });
+
+  final String answer;
+  final Object? error;
+  final List<Map<String, Object?>> requests = <Map<String, Object?>>[];
+
+  @override
+  Future<String> ask({
+    required String noteTitle,
+    required String noteContent,
+    required String? selectedText,
+    required String question,
+    required List<AiChatMessage> history,
+  }) async {
+    requests.add(<String, Object?>{
+      'noteTitle': noteTitle,
+      'noteContent': noteContent,
+      'selectedText': selectedText,
+      'question': question,
+      'history': history,
+    });
+    if (error != null) throw error!;
+    return answer;
+  }
+}
 
 UserProfile profileFor(AuthUser user, UserRole role) => UserProfile(
   uid: user.uid,
@@ -908,11 +941,15 @@ List<Override> signedInOverrides({
   FakeReviewRepository? reviews,
   List<AppNotification>? notifications,
   FakeNotificationRepository? notificationRepository,
+  AiAssistantRepository? aiAssistantRepository,
   List<Override> extraOverrides = const [],
   List<String>? log,
   bool failReauth = false,
 }) => [
   ...extraOverrides,
+  aiAssistantRepositoryProvider.overrideWithValue(
+    aiAssistantRepository ?? FakeAiAssistantRepository(),
+  ),
   notificationRepositoryProvider.overrideWithValue(
     notificationRepository ??
         FakeNotificationRepository(items: notifications ?? const [], log: log),
@@ -992,6 +1029,7 @@ Widget buildSignedInApp({
   FakeReviewRepository? reviews,
   List<AppNotification>? notifications,
   FakeNotificationRepository? notificationRepository,
+  AiAssistantRepository? aiAssistantRepository,
   List<Override> extraOverrides = const [],
   List<String>? log,
   bool failReauth = false,
@@ -1013,6 +1051,7 @@ Widget buildSignedInApp({
     reviews: reviews,
     notifications: notifications,
     notificationRepository: notificationRepository,
+    aiAssistantRepository: aiAssistantRepository,
     extraOverrides: extraOverrides,
     log: log,
     failReauth: failReauth,

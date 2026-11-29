@@ -50,6 +50,106 @@ slices. See [FIREBASE_SETUP.md](FIREBASE_SETUP.md) for provider and Firestore se
 For manual development fixtures, [tool/seed_notes.md](tool/seed_notes.md) remains
 available, but normal note creation now happens in the Tutor Note Editor.
 
+## AI 학습 도우미 (Gemini API)
+
+학생 노트 화면의 `AI에게 질문` 버튼은 현재 노트 제목·본문, 선택한 문장,
+최근 대화를 프로젝트 내부의 FastAPI 서버로 보냅니다. FastAPI 서버만
+Gemini API를 호출하므로 API 키는 Flutter 앱과 브라우저에 포함되지 않습니다.
+로컬 AI 모델이나 Ollama는 설치하지 않아도 됩니다.
+
+### 1. Gemini API 키 발급
+
+1. [Google AI Studio](https://aistudio.google.com/apikey)에 로그인합니다.
+2. API 키를 생성하고 복사합니다.
+3. 키를 Git에 커밋하거나 Flutter의 `--dart-define`에 넣지 않습니다.
+
+노트와 질문 내용은 답변 생성을 위해 Google Gemini API로 전송됩니다. 실제
+서비스에서는 개인정보나 민감한 학습 자료 처리 정책을 별도로 안내해야 합니다.
+
+### 2. 백엔드 환경변수와 실행
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+`backend/.env` 예시:
+
+```dotenv
+GEMINI_API_KEY=발급받은_API_키
+GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_BASE_URL=https://generativelanguage.googleapis.com
+GEMINI_TIMEOUT_SECONDS=45
+ALLOWED_ORIGINS=http://localhost:*,http://127.0.0.1:*,https://tugether-a3dea.web.app
+```
+
+`GEMINI_MODEL`은 Google AI Studio에서 사용할 수 있는 다른 모델명으로 변경할
+수 있습니다.
+
+상태 확인:
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+백엔드 테스트:
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q
+```
+
+### 3. Flutter 프론트엔드 실행
+
+Web:
+
+```bash
+flutter pub get
+flutter run -d chrome \
+  --dart-define=AI_API_BASE_URL=http://127.0.0.1:8000
+```
+
+Android 에뮬레이터는 기본값으로 호스트 PC의 `10.0.2.2:8000`을 사용하므로
+다음처럼 실행할 수 있습니다.
+
+```bash
+flutter run -d emulator-5554
+```
+
+실제 Android 기기는 PC와 같은 네트워크에 연결한 뒤 PC의 로컬 IP를 지정합니다.
+
+```bash
+flutter run -d <DEVICE_ID> \
+  --dart-define=AI_API_BASE_URL=http://192.168.0.10:8000
+```
+
+개발 빌드에서만 HTTP 연결을 허용하며, 배포 환경에서는 FastAPI 서버를 HTTPS로
+공개하고 해당 주소로 `AI_API_BASE_URL`을 설정해야 합니다. Firebase Hosting의
+Web 앱은 사용자 PC의 `127.0.0.1`에 있는 서버를 직접 사용할 수 없습니다.
+
+### 4. AI 연결 문제 확인
+
+1. `backend/.env`의 `GEMINI_API_KEY`가 실제 발급 키인지 확인합니다.
+2. FastAPI의 `/health`에서 `apiKeyConfigured`가 `true`인지 확인합니다.
+3. 사용 모델이 현재 계정에서 활성화되어 있는지 Google AI Studio에서 확인합니다.
+4. 무료 요청 한도에 도달하지 않았는지 확인합니다.
+5. Web은 CORS의 `ALLOWED_ORIGINS`에 현재 주소가 포함됐는지 확인합니다.
+6. 실제 기기는 FastAPI 주소에 접근할 수 있는지 확인합니다.
+7. 앱 실행 시 `AI_API_BASE_URL`의 프로토콜·IP·포트를 확인합니다.
+
+서버가 꺼져 있거나 응답 시간이 초과돼도 앱은 종료되지 않으며, 채팅창에 한국어
+오류 안내를 표시합니다.
+
+### 5. 사용 서비스 및 오픈소스
+
+- Gemini API: Google의 클라우드 AI 서비스이며 오픈소스 모델이 아닙니다.
+- FastAPI: MIT License
+- httpx: BSD-3-Clause License
+
 
 ## 구현 상황
 

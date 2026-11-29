@@ -54,11 +54,13 @@ Widget _app({
   String noteId = 'note-2',
   String? targetBlockId,
   FakeAnnotationRepository? annotations,
+  FakeAiAssistantRepository? aiAssistantRepository,
 }) => buildSignedInApp(
   router: _router(noteId: noteId, targetBlockId: targetBlockId),
   user: tuteeUser,
   blocks: sampleBlocks(),
   annotationRepository: annotations ?? _annotations(),
+  aiAssistantRepository: aiAssistantRepository,
   attempts: [
     sampleAttempt(
       id: 'attempt-1',
@@ -235,6 +237,47 @@ void main() {
     expect(find.byKey(const ValueKey('related-block-4')), findsOneWidget);
     // Let the scroll animation and the emphasis timer finish.
     await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('AI chat uses note context and keeps messages after reopening', (
+    tester,
+  ) async {
+    final ai = FakeAiAssistantRepository(answer: 'dict()는 딕셔너리를 만듭니다.');
+    await tester.pumpAtSize(
+      _app(aiAssistantRepository: ai),
+      TestScreenSizes.tablet,
+    );
+
+    await tester.tap(find.byKey(const Key('ai-ask-fab')));
+    await tester.pumpAndSettle();
+    expect(find.text('AI 학습 도우미'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('ai-question-field')),
+      'dict()는 어떤 함수야?',
+    );
+    await tester.tap(find.byKey(const Key('ai-send-button')));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('dict()는 딕셔너리를 만듭니다.', findRichText: true),
+      findsOneWidget,
+    );
+    expect(ai.requests, hasLength(1));
+    expect(ai.requests.single['noteTitle'], _week2Title);
+    expect(ai.requests.single['noteContent'], contains('Dictionary 만들기'));
+
+    await tester.tap(find.byTooltip('닫기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ai-ask-fab')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('dict()는 어떤 함수야?'), findsOneWidget);
+    expect(
+      find.text('dict()는 딕셔너리를 만듭니다.', findRichText: true),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 }

@@ -11,6 +11,9 @@ import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
 import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
+import 'package:tutoring/features/ai_assistant/presentation/controllers/ai_chat_controller.dart';
+import 'package:tutoring/features/ai_assistant/presentation/controllers/ai_note_context.dart';
+import 'package:tutoring/features/ai_assistant/presentation/widgets/ai_chat_sheet.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/notes/domain/entities/note_block.dart';
@@ -59,6 +62,8 @@ class NoteReaderScreen extends ConsumerWidget {
       annotationsProvider((userId: user.uid, noteId: noteId)),
     );
     final sessionKey = (userId: user.uid, classId: classId, noteId: noteId);
+    final aiSessionKey = (userId: user.uid, classId: classId, noteId: noteId);
+    ref.watch(aiChatControllerProvider(aiSessionKey));
     final session = ref.watch(noteAnnotationSessionProvider(sessionKey));
     final remoteAnnotations =
         annotations.asData?.value ?? const <StudyAnnotation>[];
@@ -100,6 +105,25 @@ class NoteReaderScreen extends ConsumerWidget {
       }
     }
 
+    Future<void> openAi({String? selectedText}) async {
+      final studyNote = note.asData?.value;
+      final noteBlocks = blocks.asData?.value;
+      if (studyNote == null || noteBlocks == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('노트를 모두 불러온 뒤 다시 시도해주세요.')),
+        );
+        return;
+      }
+      await showAiChatSheet(
+        context,
+        ref: ref,
+        sessionKey: aiSessionKey,
+        noteTitle: studyNote.title,
+        noteContent: buildAiNoteContent(studyNote, noteBlocks),
+        selectedText: selectedText,
+      );
+    }
+
     void toggleBookmark() => ref
         .read(annotationControllerProvider.notifier)
         .toggleBookmark(
@@ -119,6 +143,20 @@ class NoteReaderScreen extends ConsumerWidget {
         showLabel: context.screenType != ScreenType.mobile,
         onPressed: goBack,
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('ai-ask-fab'),
+        heroTag: 'note-reader-ai-$noteId',
+        tooltip: 'AI에게 질문',
+        onPressed: () => openAi(),
+        backgroundColor: AppColors.coral,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.auto_awesome_outlined, size: 19),
+        label: const Text(
+          'AI에게 질문',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       actions: [
         IconButton(
           tooltip: bookmark == null ? '북마크 저장' : '북마크 제거',
@@ -279,6 +317,8 @@ class NoteReaderScreen extends ConsumerWidget {
                             sessionKey: sessionKey,
                             session: session,
                             targetBlockId: targetBlockId,
+                            onAskAi: (selectedText) =>
+                                openAi(selectedText: selectedText),
                           ),
                     );
                   },
@@ -502,6 +542,7 @@ class _ReaderDocument extends ConsumerWidget {
     required this.sessionKey,
     required this.session,
     required this.targetBlockId,
+    required this.onAskAi,
   });
 
   final StudyNote studyNote;
@@ -522,6 +563,7 @@ class _ReaderDocument extends ConsumerWidget {
   final AnnotationSessionKey sessionKey;
   final NoteAnnotationSessionState session;
   final String? targetBlockId;
+  final ValueChanged<String?> onAskAi;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -637,6 +679,7 @@ class _ReaderDocument extends ConsumerWidget {
       onAddMemo:
           (selectedText) =>
               _addMemo(context, ref, block.id, selectedText: selectedText),
+      onAskAi: onAskAi,
       onEditMemo: (memo) => _editMemo(context, ref, memo),
       sessionKey: sessionKey,
       readerMode: session.mode,
@@ -838,6 +881,7 @@ class _BlockRenderer extends ConsumerWidget {
     required this.onToggleBookmark,
     required this.onHighlight,
     required this.onAddMemo,
+    required this.onAskAi,
     required this.onEditMemo,
     required this.sessionKey,
     required this.readerMode,
@@ -856,6 +900,7 @@ class _BlockRenderer extends ConsumerWidget {
 
   /// Opens the memo dialog, quoting the selected text when there is one.
   final ValueChanged<String?> onAddMemo;
+  final ValueChanged<String?> onAskAi;
   final ValueChanged<StudyAnnotation> onEditMemo;
   final AnnotationSessionKey sessionKey;
   final NoteReaderMode readerMode;
@@ -894,6 +939,7 @@ class _BlockRenderer extends ConsumerWidget {
         bookmarked: bookmarked,
         onHighlight: disabled ? null : onHighlight,
         onMemo: disabled ? null : onAddMemo,
+        onAskAi: onAskAi,
         onBookmark: onToggleBookmark,
       ),
     };
@@ -987,6 +1033,7 @@ class _ParagraphBlock extends StatefulWidget {
     required this.bookmarked,
     required this.onHighlight,
     required this.onMemo,
+    required this.onAskAi,
     required this.onBookmark,
   });
 
@@ -995,6 +1042,7 @@ class _ParagraphBlock extends StatefulWidget {
   final bool bookmarked;
   final VoidCallback? onHighlight;
   final ValueChanged<String?>? onMemo;
+  final ValueChanged<String?>? onAskAi;
   final VoidCallback? onBookmark;
 
   @override
@@ -1056,6 +1104,13 @@ class _ParagraphBlockState extends State<_ParagraphBlock> {
             label: widget.highlighted ? '강조 해제' : '강조',
             color: AppColors.coral,
             onPressed: () => run(widget.onHighlight!),
+          ),
+        if (widget.onAskAi != null)
+          ReaderToolbarItem(
+            icon: Icons.auto_awesome_outlined,
+            label: 'AI 질문',
+            color: AppColors.yellow,
+            onPressed: () => run(() => widget.onAskAi!(selected)),
           ),
         if (widget.onMemo != null)
           ReaderToolbarItem(

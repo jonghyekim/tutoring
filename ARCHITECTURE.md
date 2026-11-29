@@ -53,9 +53,10 @@ class, member, and user membership documents atomically.
 
 Still extension points: tutor member management and student detail, class
 settings and leaving a single class from its own screen, a richer quiz result
-screen, push notifications (FCM needs Cloud Functions), study discovery, the
-peer-activity feed, and any AI assistant (which must go through a server,
-never an API key in the app).
+screen, push notifications (FCM needs Cloud Functions), study discovery, and the
+peer-activity feed. The AI learning assistant is implemented through the local
+FastAPI proxy in `backend/`; the Flutter client never talks to Gemini directly
+and the API key stays on the server.
 
 ## Dependency direction
 

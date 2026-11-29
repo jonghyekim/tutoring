@@ -37,6 +37,8 @@ class AppResponsiveScaffold extends ConsumerWidget {
     this.maxWidth = AppLayout.contentMaxWidth,
     this.bottomBar,
     this.bottomNavigationBar,
+    this.floatingActionButton,
+    this.floatingActionButtonLocation,
     this.backgroundColor = AppColors.background,
   });
 
@@ -60,6 +62,9 @@ class AppResponsiveScaffold extends ConsumerWidget {
 
   /// Full-width bar below everything, such as the home tab bar.
   final Widget? bottomNavigationBar;
+
+  final Widget? floatingActionButton;
+  final FloatingActionButtonLocation? floatingActionButtonLocation;
 
   final Color backgroundColor;
 
@@ -168,6 +173,8 @@ class AppResponsiveScaffold extends ConsumerWidget {
               : null,
       body: content,
       bottomNavigationBar: bottomNavigationBar,
+      floatingActionButton: floatingActionButton,
+      floatingActionButtonLocation: floatingActionButtonLocation,
     );
   }
 }
