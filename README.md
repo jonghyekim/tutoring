@@ -16,6 +16,9 @@ attempts for every run, and answer the same questions inline from Note Quick
 Check blocks. Wrong answers feed a personal review list (오답 노트) with detail
 and retry screens, and every signed-in screen follows one responsive frame for
 mobile, tablet and desktop.
+A calendar (month grid by the open-source `table_calendar` package) shows Korean
+public holidays from the open-source Nager.Date API, quiz deadlines, and class
+events scheduled by the tutor.
 
 ## Stack
 
@@ -151,6 +154,67 @@ Web 앱은 사용자 PC의 `127.0.0.1`에 있는 서버를 직접 사용할 수 
 - httpx: BSD-3-Clause License
 
 
+## 캘린더 (table_calendar + Nager.Date 공휴일 API)
+
+홈의 `캘린더` 탭과 클래스 메뉴의 `일정`에서 월 달력을 볼 수 있습니다. 달력에는
+세 가지가 표시됩니다.
+
+- 공휴일: 오픈소스 공휴일 API인 Nager.Date에서 받아온 한국 공휴일
+- 퀴즈 마감: 튜터가 퀴즈에 정한 마감일
+- 클래스 일정: 튜터가 클래스 캘린더에 등록한 일정 (스터디 모임, 시험일 등)
+
+### 1. 화면과 진입 위치
+
+- 전체 캘린더 `/calendar`: 내가 속한 모든 클래스의 일정을 한 달력에 모아
+  보여줍니다. 모바일·태블릿은 하단 탭 `홈 · 캘린더 · 마이`, PC는 홈 상단의
+  달력 아이콘으로 들어갑니다. 보기 전용입니다.
+- 클래스 캘린더 `/classes/:classId/calendar`: 그 클래스의 일정만 보여줍니다.
+  해당 클래스의 튜터에게는 `일정 추가` 버튼이 보이고, 목록의 일정을 눌러
+  수정·삭제할 수 있습니다.
+- 날짜를 누르면 달력 아래에 그날의 목록이 나옵니다. 퀴즈 마감을 누르면
+  학생은 퀴즈 풀기로, 튜터는 퀴즈 편집으로 이동합니다.
+- 퀴즈 마감일은 퀴즈 편집 화면의 `마감일` 칸에서 정합니다. 마감일은 안내용이며,
+  지난 뒤에도 학생은 퀴즈를 풀 수 있습니다. 게시된 퀴즈만 달력에 나옵니다.
+
+### 2. 공휴일 API (Nager.Date)
+
+```text
+GET https://date.nager.at/api/v3/PublicHolidays/{연도}/KR
+```
+
+- API 키가 필요 없고, 앱에서 보내는 값은 연도와 국가 코드(`KR`)뿐입니다.
+- 화면에 보이는 연도만 요청하며, 한 번 받은 연도는 앱이 켜져 있는 동안 다시
+  요청하지 않습니다.
+- 요청이 실패해도 달력은 그대로 동작하고, `공휴일 정보를 불러오지 못했어요`
+  안내와 `다시 시도` 버튼만 표시됩니다.
+- Nager.Date는 주말과 겹친 공휴일을 대체공휴일 날짜로 돌려줍니다. 예를 들어
+  2026년 3·1절(일요일)은 3월 2일(월요일)에 표시됩니다.
+- 호출 코드: `lib/features/calendar/data/data_sources/holiday_remote_data_source.dart`
+
+### 3. 데이터와 권한 (Firestore)
+
+- 퀴즈 마감일: `classes/{classId}/quizzes/{quizId}`의 `dueAt` (선택, 그날의
+  마지막 시각으로 저장)
+- 클래스 일정: `classes/{classId}/events/{eventId}` — 제목, 메모, 시작 시각,
+  하루 종일 여부, 작성자
+- 일정은 클래스 멤버가 읽고, 그 클래스의 튜터만 추가·수정·삭제할 수 있습니다.
+- `firestore.rules`를 바꾼 뒤에는 Firebase 콘솔(또는
+  `firebase deploy --only firestore:rules`)로 게시해야 일정 기능이 동작합니다.
+
+### 4. 사용 서비스 및 오픈소스
+
+| 이름 | 용도 | 라이선스 |
+|---|---|---|
+| [table_calendar](https://pub.dev/packages/table_calendar) 3.1.3 | 월 달력 화면 | Apache-2.0 |
+| [Nager.Date](https://github.com/nager/Nager.Date) | 공휴일 API (`date.nager.at`) | MIT |
+| [intl](https://pub.dev/packages/intl) | 달력의 한국어 요일·날짜 표기 | BSD-3-Clause |
+| flutter_localizations (Flutter SDK) | 날짜·시간 선택 창의 한국어 표시 | BSD-3-Clause |
+| [http](https://pub.dev/packages/http) | 공휴일 API 호출 | BSD-3-Clause |
+
+`table_calendar`는 3.1.3에 고정되어 있습니다. 3.2 이상은 `intl` 0.20이 필요한데,
+이 프로젝트의 Flutter 3.29.3은 `intl` 0.19를 사용하기 때문입니다.
+
+
 ## 구현 상황
 
 ### 계정 및 인증
@@ -200,6 +264,7 @@ Web 앱은 사용자 PC의 `127.0.0.1`에 있는 서버를 직접 사용할 수 
 - 문제별 관련 노트 및 관련 블록 지정
 - 초안·게시 노트 모두 선택 가능
 - 제목·본문·코드·콜아웃 블록을 관련 학습 위치로 연결
+- 마감일 지정(선택): 한국어 날짜 선택 창, 지우기 가능, 목록에 마감일 표시
 
 ### Tutee Quiz
 - 게시된 퀴즈 목록
@@ -212,6 +277,8 @@ Web 앱은 사용자 PC의 `127.0.0.1`에 있는 서버를 직접 사용할 수 
 - 여러 번 다시 풀기
 - 각 풀이를 별도 QuizAttempt로 저장
 - 최근 Attempt를 기준으로 완료 상태 표시
+- 마감일이 있는 퀴즈는 "12월 28일 (월) 마감 · D-3" / "오늘 마감" / "마감 지남" 표시
+  (마감 뒤에도 풀 수 있음)
   
 ### Quick Check
 - Note 안의 Quiz Block이 실제 Quiz Question 참조
@@ -248,6 +315,16 @@ Web 앱은 사용자 PC의 `127.0.0.1`에 있는 서버를 직접 사용할 수 
 - 클래스가 없을 때 안내 화면
 - 미구현(TODO): 스터디 탐색, 알림, 동료 학습자 활동, 마이 페이지
 
+### 캘린더
+- 월 달력: 이전/다음 달, 좌우 스와이프, `오늘` 버튼, 날짜를 누르면 그날 목록
+- 한국 공휴일을 Nager.Date API에서 받아 빨간 날로 표시 (실패 시 안내 + 다시 시도)
+- 게시된 퀴즈의 마감일 표시, 눌러서 퀴즈 풀기(학생) / 퀴즈 편집(튜터)로 이동
+- 튜터의 클래스 일정 추가·수정·삭제: 제목, 날짜, 시간 지정(선택), 메모
+- 학생은 클래스 일정의 제목·시간·메모를 목록에서 바로 확인
+- 전체 캘린더는 모든 클래스를 모아 보기 전용, 클래스 캘린더는 그 클래스만
+- 달력 칸: 모바일은 종류별 점, 태블릿·PC는 첫 항목 제목과 "+n"
+- 하루 안의 순서: 공휴일 → 클래스 일정(시간순) → 퀴즈 마감
+
 ### 반응형 (모바일 · 태블릿 · PC)
 - 기준: `AppBreakpoints` 하나 (mobile <600 / tablet 600~1199 / desktop ≥1200)
 - 모든 로그인 후 화면이 `AppResponsiveScaffold` 가운데 칼럼 사용 (기본 780, 리더 720, 홈 1024)
@@ -275,13 +352,17 @@ Web 앱은 사용자 PC의 `127.0.0.1`에 있는 서버를 직접 사용할 수 
 - 홈 하단 탭 "마이"와 PC 아바타 메뉴에서 진입
 
 ### Firestore
+- Event: classes/{classId}/events/{eventId} — 멤버 읽기, 그 클래스의 튜터만 생성·수정·삭제,
+  필드 타입과 길이 검사. 클래스를 삭제하면 일정도 함께 삭제
+- Quiz 마감일: `dueAt`은 없거나 null이거나 timestamp여야 함
 - Notification: classes/{classId}/notifications — 멤버 읽기, 게시 알림은 튜터만, 참여 알림은 본인만 생성
 - 계정 삭제: 본인 프로필·quizAttempts 삭제 허용, 멤버가 나갈 때 memberCount −1 허용
 - Review:
   - users/{uid}/reviews/{classId_quizId_questionId}
   - 본인만 읽기·쓰기, 튜터 읽기 불가
   - 생성 시 wrongCount 1, 수정 시 wrongCount 감소 불가
-- 규칙 테스트: `firestore_rules_test/` (classMemberships, members, quizAttempts, reviews)
+- 규칙 테스트: `firestore_rules_test/` (classMemberships, members, quizAttempts, reviews,
+  profile, memberCount, notifications, quiz dueAt, events)
 - Quiz:
   - classes/{classId}/quizzes/{quizId}
   - classes/{classId}/quizzes/{quizId}/questions/{questionId}

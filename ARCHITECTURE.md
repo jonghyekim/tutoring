@@ -11,7 +11,7 @@ tablet and desktop:
    solved today and pending reviews; tutor: draft notes and this week's
    publishes), class shelf with the latest published note per class and a
    class-info sheet behind ⋯, class/note search, the 01_Home_Empty state, and
-   홈·마이 tabs below desktop
+   홈·캘린더·마이 tabs below desktop
 3. Firestore-backed class list, create, and invite-code join flows
 4. Student class home: hero with the latest note, 학습 달성도 from finished
    quizzes, task cards with live counts; class menu as a drawer below desktop
@@ -46,6 +46,10 @@ tablet and desktop:
     class member-name snapshot, tutor ↔ tutee role change, password reset
     mail for email accounts), draft privacy / terms / my-data pages, logout
     and real account deletion (see "Account deletion" below)
+18. Calendar (`/calendar` and `/classes/:classId/calendar`): a month grid with
+    Korean public holidays from the open-source Nager.Date API, quiz
+    deadlines, and class events the tutor adds, edits and deletes (see
+    "Calendar" below)
 
 The home watches the signed-in user's `classMemberships` stream through the domain
 `ClassRepository` contract. Creating a class and joining by invite code update the
@@ -214,6 +218,68 @@ counts items newer than it. Rules let members read, tutors create publish
 items, members create a `memberJoined` item about themselves, and nobody
 update. Push delivery (FCM + Cloud Functions) is a later slice.
 
+## Calendar
+
+`features/calendar` shows one month grid (`table_calendar`) with the selected
+day's lines underneath. `CalendarScreen` is used twice: without a `classId` it
+is the 캘린더 tab (`/calendar`, every class of the user, read-only); with one
+it is a class's 일정 page (`/classes/:classId/calendar`) and carries the class
+menu.
+
+Everything on the grid is a `CalendarEntry` (kind, day, title, optional class,
+target id, time and note). `CalendarEntryKind` is the single list of kinds and
+its order is the order within a day: `holiday`, `classEvent`, `quizDue`. Adding
+a kind means one enum value, its colour and caption in
+`calendar_entry_style.dart`, and a pure mapper in
+`presentation/controllers/calendar_entries.dart`. The mappers and
+`groupEntriesByDay` are plain functions; `calendarClassEntriesProvider` merges
+them per class the same way `myNotificationsProvider` merges feeds, so a class
+that is still loading or cannot be read simply contributes nothing.
+
+Three sources feed it:
+
+- **Public holidays** come from Nager.Date, an open-source holiday API with no
+  key: `GET https://date.nager.at/api/v3/PublicHolidays/{year}/KR`.
+  `HolidayRemoteDataSource` (package `http`) sends only the year and country
+  code; `HolidayDto` keeps rows of type `Public`. `holidaysProvider(year)` is a
+  kept-alive `FutureProvider.family`, so each year is requested once per app
+  run, and the screen watches the one or two years its six-week grid touches.
+  A failure never blocks the calendar: the screen shows a notice with a retry
+  that invalidates the provider. Nager.Date reports a holiday that falls on a
+  weekend on its observed (substitute) day, and the app shows what it gets.
+- **Quiz deadlines** are the optional `dueAt` of
+  `classes/{classId}/quizzes/{quizId}`, stored as the last second of the due
+  day (`endOfDay`). A deadline is informational: it is shown in the quiz lists
+  ("D-3", "오늘 마감", "마감 지남", see `quiz_due.dart`) and on the calendar for
+  published quizzes, and never blocks solving. Tapping the line opens the quiz
+  for a student and the editor for the class tutor.
+- **Class events** are tutor-authored documents:
+
+  ```text
+  classes/{classId}/events/{eventId}   classId, title, memo, startAt, allDay,
+                                        createdBy, createdAt, updatedAt
+  ```
+
+  `ClassEventRepository` watches a class's events and saves or deletes one.
+  `class_event_sheet.dart` is the add / edit / delete form (`showAppSheet`);
+  only the tutor of the class gets it, from the class calendar. Everyone else,
+  and the all-classes calendar, reads title, time and memo inline. Deleting a
+  class deletes its events with the rest of its content.
+
+Rules: members and the tutor read events; only the class tutor writes them, with
+every field type-checked and generous length limits (the form itself stops at
+60 / 500 characters); `dueAt` must be absent, null or a timestamp.
+
+The app declares no locale because its texts are written in Korean directly;
+switching the whole app to a Korean locale would also change Material's text
+geometry. Flutter's date and time pickers therefore get Korean texts for their
+own subtree only (`showAppDatePicker` / `showAppTimePicker` in
+`core/widgets/app_date_picker.dart`, via `Localizations.override`), and the
+month grid initialises `intl`'s bundled Korean date symbols itself.
+
+"Today" comes from `homeClockProvider`, and tests replace the network and
+Firestore with `FakeHolidayRepository` and `FakeClassEventRepository`.
+
 ## Account deletion
 
 `DeleteAccountUseCase` (features/profile/domain) is the one operation that
@@ -247,7 +313,7 @@ to ask for a password or open the Google popup.
   without a menu.
 - `showAppSheet` renders modals as a full-width bottom sheet on mobile, a
   sheet inset 64 on tablet and a centered dialog on desktop (class add, class
-  info, block picker, home search).
+  info, block picker, home search, class event form).
 - `AdaptiveAuthFrame` keeps the mobile auth screens in a centered 430 × ≤844
   card on wider windows.
 - Grids follow 1 / 2 / 3 columns (home class shelf); two-column rows stack on
@@ -264,7 +330,9 @@ repositories and size helpers.
 its members and a published and a draft quiz with rules disabled, then checks
 allow / deny cases for `users/{uid}/classMemberships`,
 `classes/{classId}/members`, `users/{uid}/quizAttempts` (including the tutor
-collection-group query) and `users/{uid}/reviews`.
+collection-group query), `users/{uid}/reviews`, profile deletion, `memberCount`
+changes, `classes/{classId}/notifications`, the quiz `dueAt` field and
+`classes/{classId}/events`.
 
 ```bash
 cd firestore_rules_test
@@ -287,6 +355,9 @@ Recommended order:
 5. Notes list reading badges and per-note progress, tutor notes search and
    status filters
 6. AI assistant in the reader, server-side only
+7. Calendar follow-ups: reminders before a deadline or event (needs push),
+   optional enforcement of quiz deadlines, drafts with a deadline on the
+   tutor's own calendar
 
 Introduce UseCase classes only for operations with rules spanning repositories,
 such as joining a class by code or submitting a quiz.

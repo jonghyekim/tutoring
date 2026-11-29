@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tutoring/features/auth/domain/entities/user_role.dart';
+import 'package:tutoring/features/calendar/presentation/screens/calendar_screen.dart';
 import 'package:tutoring/features/classes/presentation/screens/class_home_screen.dart';
 import 'package:tutoring/features/classes/presentation/screens/tutor_class_home_screen.dart';
+import 'package:tutoring/features/home/presentation/controllers/home_summary.dart';
 import 'package:tutoring/features/home/presentation/home_screen.dart';
 import 'package:tutoring/features/notes/presentation/screens/notes_list_screen.dart';
 import 'package:tutoring/features/notes/presentation/screens/note_reader_screen.dart';
@@ -162,6 +164,77 @@ void main() {
     verify: (tester, size) async {
       expect(find.text('문제 추가'), findsOneWidget);
       expect(find.text('게시하기'), findsOneWidget);
+    },
+  );
+
+  // The calendar on a crowded day: a holiday, two events (one with a long
+  // title and memo) and a quiz deadline, all on the selected day.
+  final calendarDay = DateTime(2026, 12, 25);
+  final calendarClock = homeClockProvider.overrideWithValue(
+    () => calendarDay.add(const Duration(hours: 9)),
+  );
+  final calendarEvents = [
+    sampleEvent(
+      id: 'event-1',
+      title: '기말고사 대비 특별 보충 스터디 모임 (온라인과 오프라인 동시 진행)',
+      memo: '도서관 3층 세미나실에서 모여요. 노트북과 지난주 퀴즈 오답 노트를 꼭 챙겨 오세요.',
+      startAt: calendarDay.add(const Duration(hours: 19)),
+      allDay: false,
+    ),
+    sampleEvent(id: 'event-2', title: '중간 점검', startAt: calendarDay),
+  ];
+  final calendarQuizzes = [
+    sampleQuiz(
+      id: 'quiz-1',
+      dueAt: calendarDay.add(const Duration(hours: 23, minutes: 59)),
+    ),
+  ];
+
+  testAtScreenSizes(
+    'calendar tab',
+    () => buildSignedInApp(
+      home: const CalendarScreen(),
+      user: tuteeUser,
+      events: calendarEvents,
+      quizzes: calendarQuizzes,
+      extraOverrides: [calendarClock],
+    ),
+    sizes: sizes,
+    verify: (tester, size) async {
+      expect(find.text('2026년 12월'), findsOneWidget);
+      expect(find.text('중간 점검'), findsOneWidget);
+      expect(find.textContaining('Nager.Date'), findsOneWidget);
+    },
+  );
+
+  testAtScreenSizes(
+    'class calendar (student)',
+    () => buildSignedInApp(
+      home: const CalendarScreen(classId: 'class-1'),
+      user: tuteeUser,
+      events: calendarEvents,
+      quizzes: calendarQuizzes,
+      extraOverrides: [calendarClock],
+    ),
+    sizes: sizes,
+    verify: (tester, size) async {
+      expect(find.text('일정 추가'), findsNothing);
+    },
+  );
+
+  testAtScreenSizes(
+    'class calendar (tutor)',
+    () => buildSignedInApp(
+      home: const CalendarScreen(classId: 'class-1'),
+      user: tutorUser,
+      role: UserRole.tutor,
+      events: calendarEvents,
+      quizzes: calendarQuizzes,
+      extraOverrides: [calendarClock],
+    ),
+    sizes: sizes,
+    verify: (tester, size) async {
+      expect(find.text('일정 추가'), findsOneWidget);
     },
   );
 

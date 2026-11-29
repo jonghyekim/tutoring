@@ -177,10 +177,7 @@ void main() {
         expect(find.text('클래스 일정'), findsNWidgets(2));
         // Wide cells: the holiday first, two events behind it; and the
         // session on the 28th.
-        expect(
-          find.text('크리스마스 +2'),
-          mobile ? findsNothing : findsOneWidget,
-        );
+        expect(find.text(' +2'), mobile ? findsNothing : findsOneWidget);
         expect(
           find.text('4주차 스터디 모임'),
           mobile ? findsNothing : findsOneWidget,

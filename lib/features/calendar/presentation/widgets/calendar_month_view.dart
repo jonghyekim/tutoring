@@ -325,6 +325,7 @@ class _EntryDots extends StatelessWidget {
 }
 
 /// Tablet and desktop: the first entry's title, "+n" when there are more.
+/// In a narrow cell the title shortens and the count stays readable.
 class _EntryLabel extends StatelessWidget {
   const _EntryLabel({required this.entries});
 
@@ -334,19 +335,27 @@ class _EntryLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final first = entries.first;
     final more = entries.length - 1;
+    final style = TextStyle(
+      color: first.kind.color,
+      fontSize: 11,
+      height: 1.2,
+      fontWeight: FontWeight.w600,
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Text(
-        more > 0 ? '${first.title} +$more' : first.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: first.kind.color,
-          fontSize: 11,
-          height: 1.2,
-          fontWeight: FontWeight.w600,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              first.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
+          if (more > 0) Text(' +$more', style: style),
+        ],
       ),
     );
   }

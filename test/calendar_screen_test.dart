@@ -230,10 +230,7 @@ void main() {
         final quizTop = tester.getTopLeft(find.text('반복문 퀴즈')).dy;
         expect(holidayTop, lessThan(quizTop));
         // Wide cells name the first entry and count the rest.
-        expect(
-          find.text('크리스마스 +1'),
-          mobile ? findsNothing : findsOneWidget,
-        );
+        expect(find.text(' +1'), mobile ? findsNothing : findsOneWidget);
 
         await _tapDay(tester, DateTime(2026, 12, 28));
         expect(find.text('12월 28일 (월)'), findsOneWidget);
