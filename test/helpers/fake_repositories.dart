@@ -47,6 +47,14 @@ import 'package:tutoring/features/reviews/domain/entities/review_status.dart';
 import 'package:tutoring/features/reviews/domain/repositories/review_repository.dart';
 import 'package:tutoring/features/reviews/presentation/controllers/review_providers.dart';
 import 'package:tutoring/features/classes/domain/entities/class_member.dart';
+import 'package:tutoring/features/videos/domain/entities/class_video.dart';
+import 'package:tutoring/features/videos/domain/entities/picked_video.dart';
+import 'package:tutoring/features/videos/domain/entities/video_file.dart';
+import 'package:tutoring/features/videos/domain/entities/video_summary.dart';
+import 'package:tutoring/features/videos/domain/errors/video_exception.dart';
+import 'package:tutoring/features/videos/domain/repositories/class_video_repository.dart';
+import 'package:tutoring/features/videos/domain/repositories/video_file_repository.dart';
+import 'package:tutoring/features/videos/presentation/controllers/video_providers.dart';
 
 /// In-memory repositories for screen tests. Only the read paths the screens
 /// use are implemented; anything else throws through [noSuchMethod].
@@ -1052,6 +1060,217 @@ class FakeClassEventRepository implements ClassEventRepository {
   }
 }
 
+ClassVideo sampleVideo({
+  required String id,
+  String title = '3주차 반복문 강의',
+  String description = '',
+  String classId = 'class-1',
+  String? fileId,
+  int sizeBytes = 24 * 1024 * 1024,
+  double? durationSeconds = 754,
+  int width = 1280,
+  int height = 720,
+  bool hasAudio = true,
+  bool hasThumbnail = false,
+  DateTime? createdAt,
+}) => ClassVideo(
+  id: id,
+  classId: classId,
+  title: title,
+  description: description,
+  fileId: fileId ?? 'file-of-$id',
+  fileName: '$id.mp4',
+  sizeBytes: sizeBytes,
+  durationSeconds: durationSeconds,
+  width: width,
+  height: height,
+  hasAudio: hasAudio,
+  hasThumbnail: hasThumbnail,
+  createdBy: tutorUser.uid,
+  createdAt: createdAt ?? testDate,
+  updatedAt: createdAt ?? testDate,
+);
+
+/// A file the fake chooser hands to the upload form.
+PickedVideo samplePickedVideo({
+  String name = '3주차 반복문.mp4',
+  int sizeBytes = 5 * 1024 * 1024,
+}) => PickedVideo(
+  name: name,
+  sizeBytes: sizeBytes,
+  openRead: () => Stream.value(const [0, 1, 2, 3]),
+);
+
+/// In-memory class videos. Like Firestore, a write reaches everyone who is
+/// watching the class; writes are also recorded in [log].
+class FakeClassVideoRepository implements ClassVideoRepository {
+  FakeClassVideoRepository({
+    List<ClassVideo> videos = const [],
+    List<String>? log,
+    this.failWrites = false,
+    this.failReads = false,
+  }) : videos = [...videos],
+       log = log ?? [];
+
+  final List<ClassVideo> videos;
+  final List<String> log;
+  bool failWrites;
+  bool failReads;
+  final _changes = StreamController<void>.broadcast();
+  var _nextId = 1;
+
+  List<ClassVideo> _videosOf(String classId) =>
+      videos.where((video) => video.classId == classId).toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+  @override
+  Stream<List<ClassVideo>> watchClassVideos(String classId) =>
+      Stream.multi((controller) {
+        if (failReads) {
+          controller.addError(StateError('permission-denied'));
+          return;
+        }
+        controller.add(_videosOf(classId));
+        final subscription = _changes.stream.listen(
+          (_) => controller.add(_videosOf(classId)),
+        );
+        controller.onCancel = subscription.cancel;
+      });
+
+  @override
+  Future<String> saveVideo(ClassVideo video) async {
+    if (failWrites) throw StateError('permission-denied');
+    final id = video.id.isEmpty ? 'video-new-${_nextId++}' : video.id;
+    videos
+      ..removeWhere((item) => item.id == id)
+      ..add(video.copyWith(id: id));
+    log.add('videos.save:$id');
+    _changes.add(null);
+    return id;
+  }
+
+  @override
+  Future<void> deleteVideo({
+    required String classId,
+    required String videoId,
+  }) async {
+    if (failWrites) throw StateError('permission-denied');
+    videos.removeWhere((item) => item.id == videoId);
+    log.add('videos.delete:$videoId');
+    _changes.add(null);
+  }
+}
+
+/// The backend's video storage without a server. Uploads succeed and get
+/// the ids `file-new-1`, `file-new-2`, … unless [uploadError] is set; while
+/// [uploadGate] is set an upload waits for it, so a test can look at the
+/// form in the middle of one.
+class FakeVideoFileRepository implements VideoFileRepository {
+  FakeVideoFileRepository({List<String>? log, this.uploadError})
+    : log = log ?? [];
+
+  final List<String> log;
+  final uploads = <PickedVideo>[];
+  final deleted = <String>[];
+  String? uploadError;
+  bool failDeletes = false;
+  Completer<void>? uploadGate;
+  var _nextId = 1;
+
+  @override
+  Future<VideoFile> upload(PickedVideo video) async {
+    await uploadGate?.future;
+    final error = uploadError;
+    if (error != null) throw VideoException(error);
+    uploads.add(video);
+    final id = 'file-new-${_nextId++}';
+    log.add('files.upload:$id');
+    return VideoFile(
+      id: id,
+      fileName: video.name,
+      sizeBytes: video.sizeBytes,
+      durationSeconds: 90,
+      width: 1280,
+      height: 720,
+      hasAudio: true,
+      hasThumbnail: false,
+    );
+  }
+
+  @override
+  Future<void> delete(String fileId) async {
+    if (failDeletes) throw const VideoException('영상 서버에 연결할 수 없어요.');
+    deleted.add(fileId);
+    log.add('files.delete:$fileId');
+  }
+
+  @override
+  Uri fileUri(String fileId) =>
+      Uri.parse('http://video.test/api/videos/$fileId/file');
+
+  @override
+  Uri thumbnailUri(String fileId) =>
+      Uri.parse('http://video.test/api/videos/$fileId/thumbnail');
+
+  /// What the server would answer about each file's summary; a test changes
+  /// it between frames to play a job through. Files not listed have none.
+  final summaries = <String, VideoSummary>{};
+
+  /// File ids a summary was requested for, in order.
+  final summaryRequests = <String>[];
+
+  /// How often [summary] was asked, the first look included.
+  var summaryChecks = 0;
+
+  /// Makes both summary calls fail, as with the server switched off.
+  String? summaryError;
+
+  @override
+  Future<VideoSummary> summary(String fileId) async {
+    summaryChecks++;
+    final error = summaryError;
+    if (error != null) throw VideoException(error);
+    return summaries[fileId] ?? VideoSummary.none;
+  }
+
+  /// Like the server: a request starts the job unless one is running or
+  /// the summary already exists.
+  @override
+  Future<VideoSummary> requestSummary(String fileId) async {
+    final error = summaryError;
+    if (error != null) throw VideoException(error);
+    summaryRequests.add(fileId);
+    final current = summaries[fileId] ?? VideoSummary.none;
+    if (current.status == VideoSummaryStatus.none ||
+        current.status == VideoSummaryStatus.failed) {
+      summaries[fileId] = const VideoSummary(
+        status: VideoSummaryStatus.transcribing,
+        progress: 0,
+      );
+    }
+    return summaries[fileId]!;
+  }
+}
+
+/// Stands in for the platform video player, which a widget test cannot
+/// create; it shows the address it would stream from.
+class FakeVideoPlayer extends StatelessWidget {
+  const FakeVideoPlayer({super.key, required this.uri});
+
+  final Uri uri;
+
+  @override
+  Widget build(BuildContext context) => AspectRatio(
+    aspectRatio: 16 / 9,
+    child: ColoredBox(
+      color: Colors.black,
+      child: Center(
+        child: Text('$uri', style: const TextStyle(color: Colors.white)),
+      ),
+    ),
+  );
+}
+
 /// Provider overrides that replace every repository with a fake; the shape
 /// behind [buildSignedInApp], exposed for tests that need the real router.
 List<Override> signedInOverrides({
@@ -1076,11 +1295,26 @@ List<Override> signedInOverrides({
   HolidayRepository? holidayRepository,
   List<ClassEvent>? events,
   FakeClassEventRepository? classEventRepository,
+  List<ClassVideo>? videos,
+  FakeClassVideoRepository? classVideoRepository,
+  FakeVideoFileRepository? videoFileRepository,
+  VideoPicker? videoPicker,
   List<Override> extraOverrides = const [],
   List<String>? log,
   bool failReauth = false,
 }) => [
   ...extraOverrides,
+  classVideoRepositoryProvider.overrideWithValue(
+    classVideoRepository ??
+        FakeClassVideoRepository(videos: videos ?? const [], log: log),
+  ),
+  videoFileRepositoryProvider.overrideWithValue(
+    videoFileRepository ?? FakeVideoFileRepository(log: log),
+  ),
+  videoPickerProvider.overrideWithValue(videoPicker ?? () async => null),
+  videoPlayerBuilderProvider.overrideWithValue(
+    (video, uri, posterUri) => FakeVideoPlayer(uri: uri),
+  ),
   aiAssistantRepositoryProvider.overrideWithValue(
     aiAssistantRepository ?? FakeAiAssistantRepository(),
   ),
@@ -1176,6 +1410,10 @@ Widget buildSignedInApp({
   HolidayRepository? holidayRepository,
   List<ClassEvent>? events,
   FakeClassEventRepository? classEventRepository,
+  List<ClassVideo>? videos,
+  FakeClassVideoRepository? classVideoRepository,
+  FakeVideoFileRepository? videoFileRepository,
+  VideoPicker? videoPicker,
   List<Override> extraOverrides = const [],
   List<String>? log,
   bool failReauth = false,
@@ -1202,6 +1440,10 @@ Widget buildSignedInApp({
     holidayRepository: holidayRepository,
     events: events,
     classEventRepository: classEventRepository,
+    videos: videos,
+    classVideoRepository: classVideoRepository,
+    videoFileRepository: videoFileRepository,
+    videoPicker: videoPicker,
     extraOverrides: extraOverrides,
     log: log,
     failReauth: failReauth,

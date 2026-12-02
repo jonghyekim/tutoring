@@ -44,6 +44,34 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    // classes/{classId}/videos/{videoId}: a lecture video of the class. The
+    // file itself is kept by the backend server under fileId; this document
+    // is what the class lists. Length limits are generous on purpose; the
+    // app's input fields are stricter (60 / 500 characters).
+    function isValidVideo(classId) {
+      let data = request.resource.data;
+      return data.classId == classId &&
+        data.title is string &&
+        data.title.size() > 0 &&
+        data.title.size() <= 200 &&
+        data.description is string &&
+        data.description.size() <= 2000 &&
+        data.fileId is string &&
+        data.fileId.matches('[0-9a-f]{32}') &&
+        data.fileName is string &&
+        data.fileName.size() <= 300 &&
+        data.sizeBytes is int &&
+        data.sizeBytes > 0 &&
+        (data.durationSeconds == null || data.durationSeconds is number) &&
+        data.width is int &&
+        data.height is int &&
+        data.hasAudio is bool &&
+        data.hasThumbnail is bool &&
+        data.createdBy is string &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // Optional quiz deadline: absent, null or a timestamp.
     function hasValidDueAt() {
       return !('dueAt' in request.resource.data) ||
@@ -240,6 +268,20 @@ service cloud.firestore {
         allow update: if isClassTutor(classId) &&
           isValidEvent(classId) &&
           request.resource.data.createdBy == resource.data.createdBy;
+        allow delete: if isClassTutor(classId);
+      }
+
+      // Lecture videos: the tutor uploads and deletes, every member watches.
+      // A saved video keeps pointing at the same file.
+      match /videos/{videoId} {
+        allow read: if isClassMember(classId) || isClassTutor(classId);
+        allow create: if isClassTutor(classId) &&
+          isValidVideo(classId) &&
+          request.resource.data.createdBy == request.auth.uid;
+        allow update: if isClassTutor(classId) &&
+          isValidVideo(classId) &&
+          request.resource.data.createdBy == resource.data.createdBy &&
+          request.resource.data.fileId == resource.data.fileId;
         allow delete: if isClassTutor(classId);
       }
 

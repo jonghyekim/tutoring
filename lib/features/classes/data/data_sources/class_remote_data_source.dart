@@ -197,6 +197,7 @@ class ClassRemoteDataSource {
     final notifications =
         await classReference.collection(FirebasePaths.notifications).get();
     final events = await classReference.collection(FirebasePaths.events).get();
+    final videos = await classReference.collection(FirebasePaths.videos).get();
 
     final contentReferences = <DocumentReference<Map<String, dynamic>>>[];
     for (final note in notes.docs) {
@@ -212,6 +213,8 @@ class ClassRemoteDataSource {
     }
     contentReferences.addAll(notifications.docs.map((item) => item.reference));
     contentReferences.addAll(events.docs.map((item) => item.reference));
+    // The documents only; the files stay on the backend (see README, 수업 영상).
+    contentReferences.addAll(videos.docs.map((item) => item.reference));
     await _deleteReferences(contentReferences);
 
     final membershipReferences = <DocumentReference<Map<String, dynamic>>>[

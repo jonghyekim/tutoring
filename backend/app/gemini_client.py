@@ -41,7 +41,11 @@ class GeminiClient:
         self._settings = settings
         self._transport = transport
 
-    async def chat(self, messages: list[dict[str, str]]) -> str:
+    async def chat(
+        self,
+        messages: list[dict[str, str]],
+        max_output_tokens: int = 1024,
+    ) -> str:
         if not self._settings.gemini_api_key:
             raise GeminiConfigurationError("GEMINI_API_KEY is missing")
 
@@ -61,7 +65,7 @@ class GeminiClient:
             "contents": contents,
             "generationConfig": {
                 "temperature": 0.3,
-                "maxOutputTokens": 1024,
+                "maxOutputTokens": max_output_tokens,
             },
         }
         model = quote(self._settings.gemini_model, safe="")

@@ -50,6 +50,10 @@ tablet and desktop:
     Korean public holidays from the open-source Nager.Date API, quiz
     deadlines, and class events the tutor adds, edits and deletes (see
     "Calendar" below)
+19. Class videos (`/classes/:classId/videos[/:videoId]`): the tutor uploads
+    lecture videos to the project's FastAPI server, members watch them, and a
+    student can ask for an AI summary that the server makes with FFmpeg,
+    Whisper and Gemini (see "Class videos and AI summary" below)
 
 The home watches the signed-in user's `classMemberships` stream through the domain
 `ClassRepository` contract. Creating a class and joining by invite code update the
@@ -60,7 +64,8 @@ settings and leaving a single class from its own screen, a richer quiz result
 screen, push notifications (FCM needs Cloud Functions), study discovery, and the
 peer-activity feed. The AI learning assistant is implemented through the local
 FastAPI proxy in `backend/`; the Flutter client never talks to Gemini directly
-and the API key stays on the server.
+and the API key stays on the server. The same server stores the class videos
+and makes their summaries.
 
 ## Dependency direction
 
@@ -280,6 +285,72 @@ month grid initialises `intl`'s bundled Korean date symbols itself.
 "Today" comes from `homeClockProvider`, and tests replace the network and
 Firestore with `FakeHolidayRepository` and `FakeClassEventRepository`.
 
+## Class videos and AI summary
+
+A class video is two things kept in step by `VideoLibrary`
+(`features/videos/domain/video_library.dart`):
+
+```text
+classes/{classId}/videos/{videoId}   classId, title, description, fileId,
+                                      fileName, sizeBytes, durationSeconds,
+                                      width, height, hasAudio, hasThumbnail,
+                                      createdBy, createdAt, updatedAt
+backend/storage/videos/{fileId}/     video.<ext>, thumbnail.jpg, meta.json,
+                                      transcript.json, summary.json
+```
+
+The Firestore document is what the class lists, so the security rules decide
+who sees a video; the bytes live on the FastAPI server because Firebase Storage
+needs the paid plan. `VideoLibrary.add` uploads the file first and then writes
+the document, deleting the file again if the document is refused;
+`VideoLibrary.remove` deletes the document first and the file on a best-effort
+basis, because once the document is gone nobody can reach the video.
+
+On the client the two stores are separate repositories: `ClassVideoRepository`
+(Firestore) and `VideoFileRepository` (HTTP, base URL `AiConfig.apiBaseUrl`),
+whose errors are `VideoException`s carrying a message for the user. Two things
+cannot run in a widget test and are therefore providers that tests override:
+`videoPickerProvider` (the `file_selector` chooser) and
+`videoPlayerBuilderProvider` (`ClassVideoPlayer`, built on `video_player`).
+`ClassVideosScreen` carries the class menu; `VideoPlayerScreen` is a focus page
+like the note reader.
+
+Backend (`backend/app`):
+
+- `video_store.py` owns the folder layout. An upload is written to disk as it
+  arrives, then checked with FFmpeg through PyAV: it must contain a video
+  stream, its duration, displayed size and audio presence are recorded, and
+  one frame is encoded as the JPEG thumbnail (turned upright for portrait
+  phone recordings). File ids are server-made `uuid4().hex` and every lookup
+  matches that pattern, so an id can never be a path.
+- `videos.py` is the HTTP surface for upload (raw request body, size limit),
+  info, streaming (`FileResponse`, which honours `Range`), thumbnail and
+  delete.
+- `transcriber.py` extracts the sound with FFmpeg as 16 kHz mono samples and
+  runs Whisper on them with faster-whisper (CPU, int8, `small` by default,
+  voice-activity filter on). The model is loaded per job and released.
+- `summarizer.py` holds the summary prompt and `GeminiSummarizer`, the only
+  place that knows which language model is used.
+- `video_summaries.py` runs the job. `POST .../summary` starts a background
+  task unless the summary exists or is running; `GET .../summary` reports
+  `none | queued | transcribing (progress) | summarizing | done | failed`.
+  One lock lets a single video be transcribed at a time. Transcript and
+  summary are written next to the video, so a finished summary survives a
+  restart and a failed summary step is retried without transcribing again;
+  the job itself lives in memory only.
+
+`VideoSummaryController` (`videoSummaryProvider`, keyed by `fileId`) mirrors
+that state machine: opening the page asks once without starting anything,
+`request()` starts the job, and while it runs the controller polls every three
+seconds, giving up with a message after three missed answers.
+
+Rules: members and the tutor read video documents; only the class tutor
+creates and deletes them, every field is type-checked, and `fileId` must look
+like a backend id and cannot change afterwards. The backend itself, like
+`/api/chat`, does not authenticate callers; it is a local development and demo
+server. Deleting a class deletes its video documents but leaves the files on
+the backend.
+
 ## Account deletion
 
 `DeleteAccountUseCase` (features/profile/domain) is the one operation that
@@ -331,8 +402,13 @@ its members and a published and a draft quiz with rules disabled, then checks
 allow / deny cases for `users/{uid}/classMemberships`,
 `classes/{classId}/members`, `users/{uid}/quizAttempts` (including the tutor
 collection-group query), `users/{uid}/reviews`, profile deletion, `memberCount`
-changes, `classes/{classId}/notifications`, the quiz `dueAt` field and
-`classes/{classId}/events`.
+changes, `classes/{classId}/notifications`, the quiz `dueAt` field,
+`classes/{classId}/events` and `classes/{classId}/videos`.
+
+The backend has its own tests (`cd backend && pytest -q`): the video API runs
+against small clips generated with PyAV, and the summary job runs with a fake
+transcriber and a mocked Gemini transport, so neither the Whisper model nor an
+API key is needed.
 
 ```bash
 cd firestore_rules_test
@@ -358,6 +434,10 @@ Recommended order:
 7. Calendar follow-ups: reminders before a deadline or event (needs push),
    optional enforcement of quiz deadlines, drafts with a deadline on the
    tutor's own calendar
+8. Video follow-ups: verify Firebase ID tokens on the backend so only class
+   members can fetch a file, remove a deleted class's files, an open-source
+   language model (for example through Ollama) behind the `Summarizer`
+   protocol, and showing the transcript itself
 
 Introduce UseCase classes only for operations with rules spanning repositories,
 such as joining a class by code or submitting a quiz.

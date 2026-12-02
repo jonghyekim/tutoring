@@ -23,6 +23,8 @@ import 'package:tutoring/features/quizzes/presentation/screens/quiz_solve_screen
 import 'package:tutoring/features/reviews/presentation/screens/class_review_screen.dart';
 import 'package:tutoring/features/reviews/presentation/screens/review_session_screen.dart';
 import 'package:tutoring/features/reviews/presentation/screens/review_detail_screen.dart';
+import 'package:tutoring/features/videos/presentation/screens/class_videos_screen.dart';
+import 'package:tutoring/features/videos/presentation/screens/video_player_screen.dart';
 
 /// Whether the stored profile already has a role. A failed read (offline,
 /// permissions) counts as "no role" so the user still reaches a screen.
@@ -176,6 +178,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder:
             (_, state) =>
                 CalendarScreen(classId: state.pathParameters['classId']!),
+      ),
+      GoRoute(
+        path: AppRoutes.classVideosPath,
+        builder:
+            (_, state) =>
+                ClassVideosScreen(classId: state.pathParameters['classId']!),
+      ),
+      GoRoute(
+        path: AppRoutes.classVideoPath,
+        builder:
+            (_, state) => VideoPlayerScreen(
+              classId: state.pathParameters['classId']!,
+              videoId: state.pathParameters['videoId']!,
+            ),
       ),
       // `session` must be registered before `:reviewId` so it is not read as an id.
       GoRoute(

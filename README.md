@@ -19,6 +19,9 @@ mobile, tablet and desktop.
 A calendar (month grid by the open-source `table_calendar` package) shows Korean
 public holidays from the open-source Nager.Date API, quiz deadlines, and class
 events scheduled by the tutor.
+Tutors upload lecture videos to a class; students watch them and can ask for an
+AI summary, which the project's server makes with two open-source projects:
+FFmpeg takes the sound out of the video and Whisper turns the speech into text.
 
 ## Stack
 
@@ -80,6 +83,10 @@ cp .env.example .env
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
+Python 3.10 이상이 필요합니다. macOS에 기본으로 들어 있는 `python3`(3.9)로는
+서버가 실행되지 않으므로, 그 경우 `brew install python@3.12` 후
+`python3.12 -m venv .venv`로 가상환경을 만듭니다.
+
 `backend/.env` 예시:
 
 ```dotenv
@@ -88,6 +95,11 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 GEMINI_BASE_URL=https://generativelanguage.googleapis.com
 GEMINI_TIMEOUT_SECONDS=45
 ALLOWED_ORIGINS=http://localhost:*,http://127.0.0.1:*,https://tugether-a3dea.web.app
+# 아래는 수업 영상 기능용이며 비워 두면 기본값을 씁니다.
+VIDEO_STORAGE_DIR=
+VIDEO_MAX_MB=200
+WHISPER_MODEL=small
+WHISPER_LANGUAGE=
 ```
 
 `GEMINI_MODEL`은 Google AI Studio에서 사용할 수 있는 다른 모델명으로 변경할
@@ -215,6 +227,126 @@ GET https://date.nager.at/api/v3/PublicHolidays/{연도}/KR
 이 프로젝트의 Flutter 3.29.3은 `intl` 0.19를 사용하기 때문입니다.
 
 
+## 수업 영상과 AI 요약 (Whisper + FFmpeg)
+
+클래스 메뉴의 `영상`에서 튜터가 수업 영상을 올리고, 클래스 멤버가 목록에서
+골라 재생합니다. 재생 화면의 `AI 요약` 카드에서 학생이 `요약 요청하기`를 누르면
+그때 서버가 영상을 받아쓰고 요약합니다. 한 번 만든 요약은 서버에 저장되어 그
+뒤로는 누구에게나 바로 보입니다.
+
+### 1. 화면과 진입 위치
+
+- 영상 목록 `/classes/:classId/videos`: 썸네일, 길이, 올린 시각이 최신순으로
+  나옵니다. 그 클래스의 튜터에게는 `영상 올리기` 버튼과 각 영상의 `삭제` 메뉴가
+  보입니다.
+- 영상 올리기: 파일(mp4, mov, m4v, webm · 최대 200MB), 제목, 설명(선택)을
+  입력합니다. 파일 이름이 제목으로 미리 채워집니다.
+- 재생 화면 `/classes/:classId/videos/:videoId`: 재생·일시정지(화면을 눌러도
+  됨), 10초 앞뒤 이동, 탐색 바, 재생 속도(0.75~2배), 그 아래 제목·설명과
+  `AI 요약` 카드가 있습니다.
+
+### 2. 요약이 만들어지는 과정
+
+```text
+학생이 요약 요청 → FFmpeg: 영상에서 소리만 추출 (16kHz 모노)
+                 → Whisper: 말소리를 글로 받아쓰기   ← 몇 분 걸림, 진행률 표시
+                 → Gemini: 받아쓴 글을 요약
+                 → 서버에 저장 (받아쓴 글과 요약)
+```
+
+- FFmpeg와 Whisper는 백엔드를 실행한 컴퓨터 안에서 돌아가며, 영상과 소리는
+  밖으로 나가지 않습니다. 요약 단계에서는 받아쓴 글만 Gemini API로 보냅니다.
+- 요청하기 전에는 아무것도 만들지 않습니다. 화면을 열면 이미 만들어진 요약이
+  있는지만 확인합니다.
+- 받아쓰는 동안 앱은 3초마다 상태를 물어 `받아쓰는 중 n%` → `요약하는 중` →
+  요약 순서로 보여줍니다. 화면을 나갔다 와도 작업은 계속됩니다.
+- 한 번에 영상 하나만 받아씁니다. 다른 영상의 요청은 `순서를 기다리는 중`으로
+  표시됩니다.
+- 요약 단계만 실패하면(예: API 키 없음) 받아쓴 글은 남아 있어, 다시 요청할 때
+  받아쓰기를 반복하지 않습니다.
+- 소리가 없는 영상은 요약할 수 없다고 안내합니다.
+- 걸리는 시간(M1 · 메모리 8GB · `small` 모델로 측정): 84초 분량의 한국어 강의를
+  약 20초에 받아썼습니다(영상 길이의 약 1/4, 메모리 약 1GB). 10분 영상이면
+  2~3분 정도입니다.
+
+### 3. 실행
+
+영상을 올리고 보려면 Flutter 앱과 함께 백엔드가 켜져 있어야 합니다(위의
+`AI 학습 도우미`와 같은 서버입니다). 터미널을 두 개 씁니다.
+
+```bash
+# 터미널 1: 백엔드
+cd backend
+.venv/bin/uvicorn app.main:app --port 8000 --reload
+
+# 터미널 2: 앱
+flutter run -d chrome
+```
+
+- 요약에는 `backend/.env`의 `GEMINI_API_KEY`가 필요합니다. 키가 없어도 영상
+  올리기와 재생, 받아쓰기까지는 동작합니다.
+- Whisper 모델(`small`, 약 460MB)은 처음 요약할 때 Hugging Face에서 한 번
+  내려받아 `~/.cache/huggingface`에 저장됩니다. 그때만 인터넷이 필요합니다.
+- `WHISPER_MODEL`을 `medium`이나 `large-v3`로 바꾸면 더 정확해지지만 시간과
+  메모리가 더 듭니다. `WHISPER_LANGUAGE`를 비워 두면 언어를 자동으로 알아냅니다.
+- 백엔드가 꺼져 있어도 앱의 다른 기능은 그대로 동작합니다. 영상 목록은
+  보이지만 썸네일과 재생, 올리기, 요약은 안내 문구와 함께 실패합니다.
+
+### 4. 데이터와 권한
+
+- 영상 파일: 백엔드의 `backend/storage/videos/{fileId}/` (Git 제외). 원본 파일,
+  썸네일, 받아쓴 글, 요약이 함께 들어 있습니다.
+- 영상 정보: Firestore `classes/{classId}/videos/{videoId}` — 제목, 설명,
+  `fileId`, 파일 이름·크기, 길이, 화면 크기, 소리·썸네일 유무, 작성자
+- 영상 정보는 클래스 멤버가 읽고, 그 클래스의 튜터만 추가·삭제할 수 있습니다.
+  `firestore.rules`를 바꾼 뒤에는 Firebase 콘솔로 게시해야 합니다.
+- 영상을 삭제하면 Firestore 문서를 먼저 지우고 백엔드의 파일을 지웁니다.
+
+백엔드 API (`backend/app/videos.py`, `backend/app/video_summaries.py`):
+
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| POST | `/api/videos?fileName=...` | 영상 올리기 (요청 본문이 파일 그대로) |
+| GET | `/api/videos/{id}` | 크기, 길이 등 파일 정보 |
+| GET | `/api/videos/{id}/file` | 영상 스트리밍 (`Range` 지원) |
+| GET | `/api/videos/{id}/thumbnail` | 썸네일(JPEG) |
+| DELETE | `/api/videos/{id}` | 파일 삭제 |
+| GET | `/api/videos/{id}/summary` | 요약 상태 조회 |
+| POST | `/api/videos/{id}/summary` | 요약 요청 |
+
+### 5. 알아둘 한계
+
+- 백엔드는 `/api/chat`과 마찬가지로 호출한 사람이 누구인지 확인하지 않습니다.
+  서버 주소와 파일 id를 아는 사람은 로그인 없이 영상을 받거나 올릴 수 있으므로,
+  지금 구성은 로컬 개발과 시연용입니다.
+- 영상은 백엔드를 실행한 컴퓨터의 디스크에만 있습니다. 다른 기기에서 보려면
+  그 기기가 같은 네트워크에서 백엔드 주소(`AI_API_BASE_URL`)에 닿아야 합니다.
+- 클래스를 삭제하면 영상 정보(Firestore)는 함께 지워지지만 백엔드의 파일은
+  남습니다. `backend/storage/videos`에서 직접 지워야 합니다.
+- 브라우저가 재생하지 못하는 코덱의 영상은 올라가더라도 재생되지 않을 수
+  있습니다. H.264 mp4를 권장합니다.
+- 서버를 다시 시작하면 진행 중이던 요약 작업은 사라지며, 다시 요청하면 됩니다.
+- 요약은 음성 인식 결과를 바탕으로 하므로 틀린 내용이 있을 수 있습니다.
+- 웹(Chrome)에서 확인했습니다. Android·iOS 기기에서는 확인하지 않았습니다.
+
+### 6. 사용 서비스 및 오픈소스
+
+| 이름 | 용도 | 라이선스 |
+|---|---|---|
+| [Whisper](https://github.com/openai/whisper) | 음성 인식 모델 (`small`) | MIT |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) 1.2.1 | Whisper를 CPU에서 빠르게 실행 | MIT |
+| [FFmpeg](https://ffmpeg.org) | 영상 검사, 소리 추출, 썸네일 | LGPL/GPL |
+| [PyAV](https://github.com/PyAV-Org/PyAV) | 파이썬에서 FFmpeg 사용 (FFmpeg 포함 배포) | BSD-3-Clause |
+| [video_player](https://pub.dev/packages/video_player) 2.10.1 | 앱의 영상 재생 | BSD-3-Clause |
+| [file_selector](https://pub.dev/packages/file_selector) 1.0.4 | 올릴 파일 선택 창 | BSD-3-Clause |
+| Gemini API | 받아쓴 글 요약 | Google 클라우드 서비스 (오픈소스 아님) |
+
+`video_player`와 `file_selector`는 Flutter 3.29를 지원하는 마지막 버전에
+고정되어 있습니다. 요약 단계는 `backend/app/summarizer.py`의
+`GeminiSummarizer` 한 곳에 모여 있어, 같은 `summarize` 메서드를 가진 다른
+구현(예: Ollama로 실행하는 오픈소스 모델)으로 바꿀 수 있습니다.
+
+
 ## 구현 상황
 
 ### 계정 및 인증
@@ -325,6 +457,14 @@ GET https://date.nager.at/api/v3/PublicHolidays/{연도}/KR
 - 달력 칸: 모바일은 종류별 점, 태블릿·PC는 첫 항목 제목과 "+n"
 - 하루 안의 순서: 공휴일 → 클래스 일정(시간순) → 퀴즈 마감
 
+### 수업 영상
+- 클래스 메뉴 `영상`: 썸네일·길이·올린 시각이 있는 목록, 눌러서 재생
+- 튜터의 영상 올리기(파일·제목·설명)와 삭제, 올리는 동안 진행 표시
+- 재생 화면: 재생/일시정지, 10초 이동, 탐색 바, 재생 속도
+- AI 요약: 학생이 요청하면 서버가 Whisper로 받아쓰고 요약, 진행률 표시,
+  한 번 만든 요약은 클래스 전체가 공유
+- 서버가 꺼져 있거나 실패했을 때의 안내와 다시 요청
+
 ### 반응형 (모바일 · 태블릿 · PC)
 - 기준: `AppBreakpoints` 하나 (mobile <600 / tablet 600~1199 / desktop ≥1200)
 - 모든 로그인 후 화면이 `AppResponsiveScaffold` 가운데 칼럼 사용 (기본 780, 리더 720, 홈 1024)
@@ -352,6 +492,9 @@ GET https://date.nager.at/api/v3/PublicHolidays/{연도}/KR
 - 홈 하단 탭 "마이"와 PC 아바타 메뉴에서 진입
 
 ### Firestore
+- Video: classes/{classId}/videos/{videoId} — 멤버 읽기, 그 클래스의 튜터만 생성·삭제,
+  필드 타입과 길이 검사, `fileId`는 백엔드가 준 32자리 id만 허용. 클래스를 삭제하면
+  영상 정보도 함께 삭제(파일은 백엔드에 남음)
 - Event: classes/{classId}/events/{eventId} — 멤버 읽기, 그 클래스의 튜터만 생성·수정·삭제,
   필드 타입과 길이 검사. 클래스를 삭제하면 일정도 함께 삭제
 - Quiz 마감일: `dueAt`은 없거나 null이거나 timestamp여야 함
@@ -362,7 +505,7 @@ GET https://date.nager.at/api/v3/PublicHolidays/{연도}/KR
   - 본인만 읽기·쓰기, 튜터 읽기 불가
   - 생성 시 wrongCount 1, 수정 시 wrongCount 감소 불가
 - 규칙 테스트: `firestore_rules_test/` (classMemberships, members, quizAttempts, reviews,
-  profile, memberCount, notifications, quiz dueAt, events)
+  profile, memberCount, notifications, quiz dueAt, events, videos)
 - Quiz:
   - classes/{classId}/quizzes/{quizId}
   - classes/{classId}/quizzes/{quizId}/questions/{questionId}

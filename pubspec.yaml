@@ -67,6 +67,13 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
+  # ---- 수업 영상 ----
+  # 둘 다 Flutter 3.29 를 지원하는 마지막 버전에 고정. 더 새 버전은 3.35 이상 필요.
+  # 영상 재생 (웹은 <video>, 모바일은 기본 플레이어).
+  video_player: 2.10.1
+  # 튜터가 올릴 영상 파일을 고르는 창.
+  file_selector: 1.0.4
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

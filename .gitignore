@@ -63,3 +63,5 @@ backend/.env
 backend/.venv/
 backend/**/__pycache__/
 backend/.pytest_cache/
+# 업로드된 수업 영상 (백엔드 디스크에만 저장)
+backend/storage/

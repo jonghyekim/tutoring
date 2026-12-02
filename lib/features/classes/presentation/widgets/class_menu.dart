@@ -18,12 +18,13 @@ import 'package:tutoring/features/quizzes/domain/entities/quiz_attempt.dart';
 
 /// Destinations inside a class. Screens pass the one they show so the menu
 /// highlights it.
-enum ClassMenuItem { home, notes, quizzes, review, calendar }
+enum ClassMenuItem { home, notes, videos, quizzes, review, calendar }
 
 /// Class menu for students (04_Class_Drawer_Open). Give it to
 /// `AppResponsiveScaffold.menu`; it is a drawer on mobile and tablet and a
 /// sidebar on desktop. Badges show published notes, quizzes still to solve
-/// and review items still pending; 일정 opens the class calendar.
+/// and review items still pending; 영상 lists the lecture videos and 일정
+/// opens the class calendar.
 class StudentClassMenu extends ConsumerWidget {
   const StudentClassMenu({
     super.key,
@@ -96,6 +97,18 @@ class StudentClassMenu extends ConsumerWidget {
               ),
         ),
         AppMenuTile(
+          icon: Icons.play_circle_outline,
+          label: '영상',
+          selected: selected == ClassMenuItem.videos,
+          onTap:
+              () => _navigate(
+                context,
+                current: selected,
+                target: ClassMenuItem.videos,
+                path: AppRoutes.classVideos(classId),
+              ),
+        ),
+        AppMenuTile(
           icon: Icons.quiz_outlined,
           label: '퀴즈',
           selected: selected == ClassMenuItem.quizzes,
@@ -153,7 +166,8 @@ class StudentClassMenu extends ConsumerWidget {
 }
 
 /// Class menu for the tutor who owns the class: quick "새 노트 작성", home,
-/// notes and quizzes with counts, the class calendar, class info and
+/// notes and quizzes with counts, the lecture videos, the class calendar,
+/// class info and
 /// "나가기" (back to my classes). Review has no tutor meaning yet, so it is
 /// not listed.
 class TutorClassMenu extends ConsumerWidget {
@@ -206,6 +220,18 @@ class TutorClassMenu extends ConsumerWidget {
                 current: selected,
                 target: ClassMenuItem.notes,
                 path: AppRoutes.tutorNotes(classId),
+              ),
+        ),
+        AppMenuTile(
+          icon: Icons.play_circle_outline,
+          label: '영상',
+          selected: selected == ClassMenuItem.videos,
+          onTap:
+              () => _navigate(
+                context,
+                current: selected,
+                target: ClassMenuItem.videos,
+                path: AppRoutes.classVideos(classId),
               ),
         ),
         AppMenuTile(

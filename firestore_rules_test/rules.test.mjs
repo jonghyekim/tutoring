@@ -1,7 +1,8 @@
 // Firestore security rules tests. Run against the emulator:
 //   cd firestore_rules_test && npm install && npm run test:emulator
 // Covers the user-owned collections (classMemberships, quizAttempts, reviews),
-// class members, notifications, quiz deadlines and class calendar events, as
+// class members, notifications, quiz deadlines, class calendar events and
+// class videos, as
 // listed in ARCHITECTURE.md.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -486,5 +487,92 @@ describe('classes/{classId}/events', () => {
       setDoc(eventRef(as(TUTOR)), event({ createdBy: 'former-tutor', title: '수정' })),
     );
     await assertFails(setDoc(eventRef(as(TUTOR)), event({ createdBy: TUTOR })));
+  });
+});
+
+describe('classes/{classId}/videos', () => {
+  const VIDEO_ID = 'video-1';
+  const FILE_ID = '00087ce7c4b34d76a6711452df506ae5';
+  const videoRef = (db, id = VIDEO_ID) => doc(db, 'classes', CLASS_ID, 'videos', id);
+  const video = (overrides = {}) => ({
+    classId: CLASS_ID,
+    title: '3주차 반복문 강의',
+    description: 'for 문부터 차근차근',
+    fileId: FILE_ID,
+    fileName: '3주차 반복문.mp4',
+    sizeBytes: 24 * 1024 * 1024,
+    durationSeconds: 754.5,
+    width: 1280,
+    height: 720,
+    hasAudio: true,
+    hasThumbnail: true,
+    createdBy: TUTOR,
+    createdAt: Timestamp.now(),
+    updatedAt: Timestamp.now(),
+    ...overrides,
+  });
+
+  test('the class tutor adds, retitles and deletes a video', async () => {
+    await assertSucceeds(setDoc(videoRef(as(TUTOR)), video()));
+    await assertSucceeds(
+      setDoc(videoRef(as(TUTOR)), video({ title: '제목 수정', description: '' })),
+    );
+    await assertSucceeds(deleteDoc(videoRef(as(TUTOR))));
+  });
+
+  test('students and strangers cannot write videos', async () => {
+    await assertFails(setDoc(videoRef(as(TUTEE)), video({ createdBy: TUTEE })));
+    await assertFails(setDoc(videoRef(as(STRANGER)), video({ createdBy: STRANGER })));
+    await seed((db) => setDoc(videoRef(db), video()));
+    await assertFails(updateDoc(videoRef(as(TUTEE)), { title: '학생이 수정' }));
+    await assertFails(deleteDoc(videoRef(as(TUTEE))));
+  });
+
+  test('members list and open the videos of their class; strangers and guests cannot', async () => {
+    await seed((db) => setDoc(videoRef(db), video()));
+    await assertSucceeds(getDoc(videoRef(as(TUTEE))));
+    await assertSucceeds(getDoc(videoRef(as(TUTOR))));
+    await assertSucceeds(getDocs(query(collection(as(TUTEE), 'classes', CLASS_ID, 'videos'))));
+    await assertFails(getDoc(videoRef(as(STRANGER))));
+    await assertFails(getDoc(videoRef(anonymous())));
+  });
+
+  test('a saved video keeps its file and its uploader', async () => {
+    await seed((db) => setDoc(videoRef(db), video()));
+    await assertFails(
+      setDoc(videoRef(as(TUTOR)), video({ fileId: 'f'.repeat(32) })),
+    );
+    await assertFails(setDoc(videoRef(as(TUTOR)), video({ createdBy: TUTEE })));
+  });
+
+  test('every field is validated', async () => {
+    const write = (overrides) => setDoc(videoRef(as(TUTOR)), video(overrides));
+    await assertFails(write({ classId: 'class-2' }));
+    await assertFails(write({ title: '' }));
+    await assertFails(write({ title: 'x'.repeat(201) }));
+    await assertFails(write({ description: 'x'.repeat(2001) }));
+    await assertFails(write({ description: null }));
+    // Only an id the backend hands out, never a path or an address.
+    await assertFails(write({ fileId: '../secret' }));
+    await assertFails(write({ fileId: 'http://example.com/video.mp4' }));
+    await assertFails(write({ fileId: FILE_ID.toUpperCase() }));
+    await assertFails(write({ fileId: FILE_ID + '0' }));
+    await assertFails(write({ fileName: 'x'.repeat(301) }));
+    await assertFails(write({ sizeBytes: 0 }));
+    await assertFails(write({ sizeBytes: '24MB' }));
+    await assertFails(write({ durationSeconds: '12:34' }));
+    await assertFails(write({ width: 1280.5 }));
+    await assertFails(write({ height: null }));
+    await assertFails(write({ hasAudio: 'yes' }));
+    await assertFails(write({ hasThumbnail: 1 }));
+    await assertFails(write({ createdBy: TUTEE }));
+    await assertFails(write({ createdAt: null }));
+    await assertFails(write({ updatedAt: 0 }));
+    // A length the backend could not read is stored as null; whole seconds
+    // arrive as an integer from the web app.
+    await assertSucceeds(write({ durationSeconds: null }));
+    await assertSucceeds(write({ durationSeconds: 90 }));
+    // The app's own limits (60 / 500 characters) are well inside the rules.
+    await assertSucceeds(write({ title: '가'.repeat(60), description: '나'.repeat(500) }));
   });
 });

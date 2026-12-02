@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -36,6 +37,27 @@ class Settings:
             ).split(",")
             if origin.strip()
         )
+    )
+    # Uploaded class videos (see video_store.py). The default folder is
+    # backend/storage, which Git ignores.
+    video_storage_dir: str = field(
+        default_factory=lambda: os.getenv("VIDEO_STORAGE_DIR", "").strip()
+        or str(Path(__file__).resolve().parent.parent / "storage")
+    )
+    video_max_bytes: int = field(
+        default_factory=lambda: int(os.getenv("VIDEO_MAX_MB", "200"))
+        * 1024
+        * 1024
+    )
+    # Speech recognition for video summaries (see transcriber.py). Bigger
+    # models (medium, large-v3) hear better and need more time and memory.
+    whisper_model: str = field(
+        default_factory=lambda: os.getenv("WHISPER_MODEL", "small").strip()
+        or "small"
+    )
+    # Language code such as "ko"; empty lets Whisper detect it.
+    whisper_language: str = field(
+        default_factory=lambda: os.getenv("WHISPER_LANGUAGE", "").strip()
     )
 
 

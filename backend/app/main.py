@@ -15,6 +15,8 @@ from .gemini_client import (
 )
 from .models import ChatRequest, ChatResponse
 from .prompt import build_messages
+from .video_summaries import router as video_summaries_router
+from .videos import router as videos_router
 
 app = FastAPI(title="Tugether AI Assistant", version="1.0.0")
 
@@ -30,11 +32,14 @@ app.add_middleware(
     allow_origin_regex="|".join(f"(?:{value})" for value in origin_regexes)
     or None,
     allow_credentials=False,
-    allow_methods=["POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type"],
 )
 
 gemini_client = GeminiClient(settings)
+
+app.include_router(videos_router)
+app.include_router(video_summaries_router)
 
 
 @app.get("/health")

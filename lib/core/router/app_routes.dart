@@ -25,6 +25,8 @@ abstract final class AppRoutes {
   static const reviewSessionPath = '/classes/:classId/review/session';
   static const reviewDetailPath = '/classes/:classId/review/:reviewId';
   static const classCalendarPath = '/classes/:classId/calendar';
+  static const classVideosPath = '/classes/:classId/videos';
+  static const classVideoPath = '/classes/:classId/videos/:videoId';
 
   static String policy(String kind) => '/my/policy/$kind';
   static String classDetail(String classId) => '/classes/$classId';
@@ -58,6 +60,9 @@ abstract final class AppRoutes {
       '/classes/$classId/quizzes/$quizId/solve';
   static String classReview(String classId) => '/classes/$classId/review';
   static String classCalendar(String classId) => '/classes/$classId/calendar';
+  static String classVideos(String classId) => '/classes/$classId/videos';
+  static String classVideo(String classId, String videoId) =>
+      '/classes/$classId/videos/$videoId';
   static String reviewDetail(String classId, String reviewId) =>
       '/classes/$classId/review/$reviewId';
 
