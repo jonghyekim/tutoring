@@ -10,6 +10,7 @@ import 'package:tutoring/features/calendar/presentation/screens/calendar_screen.
 import 'package:tutoring/features/classes/presentation/screens/class_home_screen.dart';
 import 'package:tutoring/features/classes/presentation/screens/discover_classes_screen.dart';
 import 'package:tutoring/features/home/presentation/home_screen.dart';
+import 'package:tutoring/features/mascot/presentation/screens/mascot_lab_screen.dart';
 import 'package:tutoring/features/profile/presentation/screens/my_screen.dart';
 import 'package:tutoring/features/profile/presentation/screens/policy_screen.dart';
 import 'package:tutoring/features/notes/presentation/screens/note_reader_screen.dart';
@@ -85,6 +86,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const CalendarScreen(),
       ),
       GoRoute(path: AppRoutes.my, builder: (_, _) => const MyScreen()),
+      GoRoute(
+        path: AppRoutes.mascotLab,
+        builder: (_, _) => const MascotLabScreen(),
+      ),
       GoRoute(
         path: AppRoutes.policyPath,
         builder:

@@ -7,6 +7,10 @@ abstract final class AppRoutes {
   static const discover = '/discover';
   static const calendar = '/calendar';
   static const my = '/my';
+
+  /// 캐릭터 실험실: the mascot with all its controls. Open to everyone, so
+  /// it can be checked without signing in.
+  static const mascotLab = '/mascot-lab';
   static const policyPath = '/my/policy/:kind';
   static const classPath = '/classes/:classId';
   static const classNotesPath = '/classes/:classId/notes';
