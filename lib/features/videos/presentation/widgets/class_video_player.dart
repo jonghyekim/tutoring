@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
+import 'package:tutoring/features/mascot/presentation/controllers/mascot_providers.dart';
 import 'package:tutoring/features/videos/presentation/controllers/video_labels.dart';
 import 'package:video_player/video_player.dart';
 
@@ -12,7 +14,7 @@ import 'package:video_player/video_player.dart';
 ///
 /// The picture never grows taller than 60% of the window, so a portrait
 /// recording leaves room for the page under it.
-class ClassVideoPlayer extends StatefulWidget {
+class ClassVideoPlayer extends ConsumerStatefulWidget {
   const ClassVideoPlayer({
     super.key,
     required this.uri,
@@ -32,10 +34,10 @@ class ClassVideoPlayer extends StatefulWidget {
   static const speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
 
   @override
-  State<ClassVideoPlayer> createState() => _ClassVideoPlayerState();
+  ConsumerState<ClassVideoPlayer> createState() => _ClassVideoPlayerState();
 }
 
-class _ClassVideoPlayerState extends State<ClassVideoPlayer> {
+class _ClassVideoPlayerState extends ConsumerState<ClassVideoPlayer> {
   late VideoPlayerController _controller;
   var _ready = false;
   var _failed = false;
@@ -49,6 +51,12 @@ class _ClassVideoPlayerState extends State<ClassVideoPlayer> {
   void _open() {
     final controller = VideoPlayerController.networkUrl(widget.uri);
     _controller = controller;
+    // Watching counts as using the app, even with no touch or key for a
+    // long time; the mascot measures how long the learner has been at it.
+    final mascotTalk = ref.read(mascotTalkProvider.notifier);
+    controller.addListener(() {
+      if (controller.value.isPlaying) mascotTalk.recordActivity();
+    });
     controller.initialize().then(
       (_) {
         if (mounted && controller == _controller) setState(() => _ready = true);

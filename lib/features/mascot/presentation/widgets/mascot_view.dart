@@ -8,10 +8,14 @@ import 'package:tutoring/features/mascot/presentation/controllers/mascot_control
 /// While the character's script downloads it shows a spinner; where the
 /// character cannot be drawn (anything but web) or loading failed it shows
 /// a short notice instead.
+///
+/// With [compact] it shows the character or nothing: no spinner and no
+/// notice, for a small character in a corner of a screen.
 class MascotView extends StatelessWidget {
-  const MascotView({super.key, required this.controller});
+  const MascotView({super.key, required this.controller, this.compact = false});
 
   final MascotController controller;
+  final bool compact;
 
   static const loadingKey = Key('mascot-loading');
   static const unsupportedKey = Key('mascot-unsupported');
@@ -22,6 +26,14 @@ class MascotView extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
+        if (compact) {
+          return switch (controller.status) {
+            MascotStatus.unsupported ||
+            MascotStatus.failed => const SizedBox.shrink(),
+            MascotStatus.loading ||
+            MascotStatus.ready => controller.engine.buildView(context),
+          };
+        }
         switch (controller.status) {
           case MascotStatus.unsupported:
             return const _Notice(

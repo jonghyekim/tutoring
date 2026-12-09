@@ -12,6 +12,11 @@ import 'package:tutoring/core/widgets/confetti_overlay.dart';
 import 'package:tutoring/core/widgets/primary_button.dart';
 import 'package:tutoring/core/widgets/rain_drop_overlay.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_moment.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_trigger.dart';
+import 'package:tutoring/features/mascot/presentation/controllers/mascot_providers.dart';
+import 'package:tutoring/features/mascot/presentation/widgets/mascot_corner.dart';
+import 'package:tutoring/features/mascot/presentation/widgets/mascot_safe_body.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_session_controller.dart';
 import 'package:tutoring/features/quizzes/presentation/widgets/quiz_question_card.dart';
 import 'package:tutoring/features/quizzes/presentation/widgets/quiz_session_widgets.dart';
@@ -59,6 +64,17 @@ class ReviewSessionScreen extends ConsumerWidget {
     final provider = reviewSessionControllerProvider(args);
     final session = ref.watch(provider);
     final controller = ref.read(provider.notifier);
+    // The mascot speaks up the moment the retry is finished.
+    ref.listen(provider.select((session) => session.isComplete), (
+      previous,
+      isComplete,
+    ) {
+      if (previous == false && isComplete) {
+        ref
+            .read(mascotTalkProvider.notifier)
+            .notifyFinished(MascotTrigger.reviewFinished);
+      }
+    });
     final showProgress =
         !session.isLoading && !session.isComplete && session.questions.isNotEmpty;
 
@@ -83,6 +99,14 @@ class ReviewSessionScreen extends ConsumerWidget {
                 : null,
       ),
       bottomBar: _bottomBar(session, controller),
+      floatingActionButton: session.isComplete ? const MascotCorner() : null,
+      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
+      // While the questions are open the mascot only comes out to cheer
+      // at the start.
+      corner:
+          showProgress
+              ? const MascotCorner.peek(moment: MascotMoment.reviewStart)
+              : null,
       body:
           session.isLoading
               ? const Center(
@@ -97,10 +121,12 @@ class ReviewSessionScreen extends ConsumerWidget {
                 onAction: () => _leave(context),
               )
               : session.isComplete
-              ? _Summary(
-                total: session.questions.length,
-                recovered: session.correctCount,
-                onList: () => _leave(context),
+              ? MascotSafeBody(
+                child: _Summary(
+                  total: session.questions.length,
+                  recovered: session.correctCount,
+                  onList: () => _leave(context),
+                ),
               )
               : QuizSessionQuestionPage(
                 classId: classId,

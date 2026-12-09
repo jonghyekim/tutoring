@@ -20,6 +20,8 @@ final sidebarOpenProvider = StateProvider<bool>((ref) => false);
 ///   on desktop the toggle sits before that widget.
 /// * [bottomBar] is pinned under the body, keeps the column width, and sits
 ///   above the system safe area.
+/// * [corner] floats over the body's bottom left corner, above the
+///   [bottomBar] and beside an open sidebar.
 ///
 /// Pass either [appBar] or the [title], [leading], [actions] trio; the latter
 /// builds an [AppTopBar].
@@ -39,6 +41,7 @@ class AppResponsiveScaffold extends ConsumerWidget {
     this.bottomNavigationBar,
     this.floatingActionButton,
     this.floatingActionButtonLocation,
+    this.corner,
     this.backgroundColor = AppColors.background,
   });
 
@@ -66,7 +69,14 @@ class AppResponsiveScaffold extends ConsumerWidget {
   final Widget? floatingActionButton;
   final FloatingActionButtonLocation? floatingActionButtonLocation;
 
+  /// Something small that floats over the body's bottom left corner,
+  /// [cornerMargin] from its edges: the mascot when it comes out for a
+  /// remark. Unlike the floating button it stays above a [bottomBar].
+  final Widget? corner;
+
   final Color backgroundColor;
+
+  static const cornerMargin = 16.0;
 
   static const _foldDuration = Duration(milliseconds: 220);
 
@@ -128,6 +138,19 @@ class AppResponsiveScaffold extends ConsumerWidget {
         );
 
     Widget content = _CenteredColumn(maxWidth: maxWidth, child: body);
+    if (corner != null) {
+      content = Stack(
+        children: [
+          Positioned.fill(child: content),
+          Positioned(
+            left: cornerMargin,
+            right: cornerMargin,
+            bottom: cornerMargin,
+            child: Align(alignment: Alignment.bottomLeft, child: corner),
+          ),
+        ],
+      );
+    }
     if (bottomBar != null) {
       content = Column(
         children: [

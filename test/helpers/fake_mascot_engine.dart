@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_framing.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_gesture.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_stats.dart';
+import 'package:tutoring/features/mascot/presentation/controllers/mascot_providers.dart';
 import 'package:tutoring/features/mascot/presentation/services/mascot_engine.dart';
+import 'package:tutoring/features/mascot/presentation/services/mascot_prefs.dart';
 
 /// What the hamster reports: every expression, and a few of its 36 fine
 /// controls.
@@ -54,6 +57,7 @@ class FakeMascotEngine implements MascotEngine {
     this.capabilities = sampleMascotCapabilities,
     this.failLoading = false,
     this.stats = sampleMascotStats,
+    this.framing,
   });
 
   static const viewKey = Key('fake-mascot-view');
@@ -63,6 +67,9 @@ class FakeMascotEngine implements MascotEngine {
   final MascotCapabilities capabilities;
   final bool failLoading;
   final MascotStats? stats;
+
+  /// The framing the character was created with, when a test passes it on.
+  final MascotFraming? framing;
 
   final calls = <String>[];
   bool disposed = false;
@@ -111,3 +118,36 @@ class FakeMascotEngine implements MascotEngine {
   @override
   void dispose() => disposed = true;
 }
+
+/// Overrides that make the mascot show in a widget test, as it does on web.
+///
+/// Every character the app creates is a new [FakeMascotEngine], added to
+/// [engines] in order. "그만 보기" is kept in [prefs] (in memory), and
+/// [clock] replaces the mascot's clock.
+///
+/// The mascot makes no remarks unless [chatty] is true, so that a test of
+/// something else is not met by a welcome; in the app they are on. With
+/// them on it always says the first line it may, unless [roll] picks.
+/// [chatty] is not used when [prefs] is given.
+List<Override> fakeMascotOverrides({
+  List<FakeMascotEngine>? engines,
+  MascotPrefs? prefs,
+  DateTime Function()? clock,
+  bool failLoading = false,
+  bool chatty = false,
+  int Function(int count)? roll,
+}) => [
+  mascotSupportedProvider.overrideWithValue(true),
+  mascotEngineFactoryProvider.overrideWithValue(({
+    MascotFraming framing = MascotFraming.bust,
+  }) {
+    final engine = FakeMascotEngine(framing: framing, failLoading: failLoading);
+    engines?.add(engine);
+    return engine;
+  }),
+  mascotPrefsProvider.overrideWithValue(
+    prefs ?? MemoryMascotPrefs(chatty: chatty),
+  ),
+  mascotRollProvider.overrideWithValue(roll ?? (_) => 0),
+  if (clock != null) mascotClockProvider.overrideWithValue(clock),
+];
