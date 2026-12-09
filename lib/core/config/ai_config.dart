@@ -18,7 +18,17 @@ abstract final class AiConfig {
     return 'http://127.0.0.1:8000';
   }
 
-  static Uri get chatUri => Uri.parse('$apiBaseUrl/api/chat');
+  static Uri get chatUri {
+    final configured = _configuredBaseUrl.trim();
+    if (configured.isNotEmpty) {
+      return Uri.parse('${_withoutTrailingSlash(configured)}/api/chat');
+    }
+    // Firebase Hosting proxies /api/** to Cloud Run in production. Resolving
+    // against the current origin also keeps preview channels working without
+    // rebuilding with a different backend URL.
+    if (kIsWeb) return Uri.base.resolve('/api/chat');
+    return Uri.parse('$apiBaseUrl/api/chat');
+  }
 
   static String _withoutTrailingSlash(String value) =>
       value.endsWith('/') ? value.substring(0, value.length - 1) : value;

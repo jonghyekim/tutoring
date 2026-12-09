@@ -14,7 +14,10 @@ class FirestoreReviewRepository implements ReviewRepository {
   }) => _remoteDataSource
       .watchReviews(userId: userId, classId: classId)
       .map(
-        (items) => items.map((item) => item.toDomain()).toList(growable: false),
+        (items) =>
+            items
+                .map((item) => item.toDomain().activateIfDue(DateTime.now()))
+                .toList(growable: false),
       );
 
   @override
@@ -23,7 +26,11 @@ class FirestoreReviewRepository implements ReviewRepository {
           .watchAllReviews(userId: userId)
           .map(
             (items) =>
-                items.map((item) => item.toDomain()).toList(growable: false),
+                items
+                    .map(
+                      (item) => item.toDomain().activateIfDue(DateTime.now()),
+                    )
+                    .toList(growable: false),
           );
 
   @override
@@ -35,7 +42,7 @@ class FirestoreReviewRepository implements ReviewRepository {
       userId: userId,
       reviewId: reviewId,
     );
-    return dto?.toDomain();
+    return dto?.toDomain().activateIfDue(DateTime.now());
   }
 
   @override

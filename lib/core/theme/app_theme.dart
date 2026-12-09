@@ -6,8 +6,7 @@ import 'package:tutoring/core/theme/app_tokens.dart';
 abstract final class AppTheme {
   static ThemeData get light {
     const baseText = TextStyle(
-      fontFamily: 'Noto Sans KR',
-      fontFamilyFallback: ['Apple SD Gothic Neo', 'sans-serif'],
+      fontFamilyFallback: ['Apple SD Gothic Neo', 'Malgun Gothic', 'sans-serif'],
       color: AppColors.textPrimary,
     );
 

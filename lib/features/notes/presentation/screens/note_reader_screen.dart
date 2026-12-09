@@ -1,15 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:scribble/scribble.dart';
 import 'package:tutoring/core/format/relative_time.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
-import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
 import 'package:tutoring/features/ai_assistant/presentation/controllers/ai_chat_controller.dart';
 import 'package:tutoring/features/ai_assistant/presentation/controllers/ai_note_context.dart';
@@ -31,6 +33,13 @@ import 'package:tutoring/features/quizzes/domain/entities/quiz_attempt.dart';
 import 'package:tutoring/features/quizzes/presentation/controllers/quiz_providers.dart';
 import 'package:tutoring/features/quizzes/presentation/widgets/explanation_text.dart';
 import 'package:tutoring/features/quizzes/presentation/widgets/quick_check_solver.dart';
+
+final _scribbleNotifierProvider = Provider.autoDispose
+    .family<ScribbleNotifier, AnnotationSessionKey>((ref, key) {
+      final notifier = ScribbleNotifier(widths: const [1.6, 2.6, 4.2]);
+      ref.onDispose(notifier.dispose);
+      return notifier;
+    });
 
 /// Focus-mode reader for one published note (Figma 06_Note_Reader): a 720
 /// column, no class menu, previous / next note in the footer and ←/→ keys.
@@ -159,6 +168,29 @@ class NoteReaderScreen extends ConsumerWidget {
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       actions: [
         IconButton(
+          tooltip:
+              session.mode == NoteReaderMode.annotate ? '필기 끝내기' : '노트에 필기',
+          onPressed: () {
+            if (session.mode == NoteReaderMode.annotate) {
+              sessionController.setMode(NoteReaderMode.read);
+              return;
+            }
+            if (!session.annotationsVisible) {
+              sessionController.toggleVisibility();
+            }
+            sessionController.setMode(NoteReaderMode.annotate);
+          },
+          icon: Icon(
+            session.mode == NoteReaderMode.annotate
+                ? Icons.close
+                : Icons.draw_outlined,
+            color:
+                session.mode == NoteReaderMode.annotate
+                    ? AppColors.coralDark
+                    : null,
+          ),
+        ),
+        IconButton(
           tooltip: bookmark == null ? '북마크 저장' : '북마크 제거',
           onPressed: actionDisabled ? null : toggleBookmark,
           icon: Icon(
@@ -172,16 +204,7 @@ class NoteReaderScreen extends ConsumerWidget {
         PopupMenuButton<String>(
           tooltip: '더보기',
           onSelected: (value) async {
-            if (value == 'mode') {
-              if (session.mode == NoteReaderMode.annotate) {
-                sessionController.setMode(NoteReaderMode.read);
-              } else {
-                if (!session.annotationsVisible) {
-                  sessionController.toggleVisibility();
-                }
-                sessionController.setMode(NoteReaderMode.annotate);
-              }
-            } else if (value == 'annotations') {
+            if (value == 'annotations') {
               _showAnnotationSummary(context, annotationItems);
             } else if (value == 'visibility') {
               sessionController.toggleVisibility();
@@ -213,14 +236,6 @@ class NoteReaderScreen extends ConsumerWidget {
           },
           itemBuilder:
               (_) => [
-                PopupMenuItem(
-                  value: 'mode',
-                  child: Text(
-                    session.mode == NoteReaderMode.annotate
-                        ? '필기 모드 끝내기'
-                        : '필기 모드',
-                  ),
-                ),
                 const PopupMenuItem(
                   value: 'annotations',
                   child: Text('내 학습 기록 보기'),
@@ -378,9 +393,30 @@ class _AnnotationToolbar extends ConsumerWidget {
     final controller = ref.read(
       noteAnnotationSessionProvider(sessionKey).notifier,
     );
-    return Material(
-      color: AppColors.softGray,
-      child: SingleChildScrollView(
+    final scribble = ref.watch(_scribbleNotifierProvider(sessionKey));
+
+    void selectTool(AnnotationTool tool) {
+      controller.setTool(tool);
+      if (tool == AnnotationTool.eraser) {
+        scribble.setEraser();
+      } else if (tool == AnnotationTool.highlighter) {
+        scribble
+          ..setColor(Color((state.colorValue & 0x00FFFFFF) | 0x66000000))
+          ..setStrokeWidth(
+            math.max(10.0, state.strokeWidth * 4.5).toDouble(),
+          );
+      } else if (tool == AnnotationTool.pen) {
+        scribble
+          ..setColor(Color(state.colorValue))
+          ..setStrokeWidth(state.strokeWidth);
+      }
+    }
+
+    return ListenableBuilder(
+      listenable: scribble,
+      builder: (context, _) => Material(
+        color: AppColors.softGray,
+        child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(
           horizontal: AppLayout.horizontalPaddingFor(context.screenType),
@@ -389,32 +425,45 @@ class _AnnotationToolbar extends ConsumerWidget {
         child: Row(
           children: [
             _ToolButton(
+              icon: Icons.pan_tool_outlined,
+              label: '이동',
+              selected: state.tool == AnnotationTool.hand,
+              onPressed: () => selectTool(AnnotationTool.hand),
+            ),
+            _ToolButton(
               icon: Icons.edit_outlined,
               label: '펜',
               selected: state.tool == AnnotationTool.pen,
-              onPressed: () => controller.setTool(AnnotationTool.pen),
+              onPressed: () => selectTool(AnnotationTool.pen),
             ),
             _ToolButton(
               icon: Icons.brush_outlined,
               label: '형광펜',
               selected: state.tool == AnnotationTool.highlighter,
-              onPressed: () => controller.setTool(AnnotationTool.highlighter),
+              onPressed: () => selectTool(AnnotationTool.highlighter),
             ),
             _ToolButton(
               icon: Icons.text_fields,
               label: '텍스트',
               selected: state.tool == AnnotationTool.text,
-              onPressed: () => controller.setTool(AnnotationTool.text),
+              onPressed: () => selectTool(AnnotationTool.text),
             ),
             _ToolButton(
               icon: Icons.auto_fix_normal_outlined,
               label: '지우개',
               selected: state.tool == AnnotationTool.eraser,
-              onPressed: () => controller.setTool(AnnotationTool.eraser),
+              onPressed: () => selectTool(AnnotationTool.eraser),
             ),
             PopupMenuButton<double>(
               tooltip: '선 굵기',
-              onSelected: controller.setStrokeWidth,
+              onSelected: (width) {
+                controller.setStrokeWidth(width);
+                scribble.setStrokeWidth(
+                  state.tool == AnnotationTool.highlighter
+                      ? math.max(10.0, width * 4.5).toDouble()
+                      : width,
+                );
+              },
               icon: const Icon(Icons.line_weight),
               itemBuilder:
                   (_) => const [
@@ -433,7 +482,16 @@ class _AnnotationToolbar extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 2),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(20),
-                  onTap: () => controller.setColor(color),
+                  onTap: () {
+                    controller.setColor(color);
+                    if (state.tool == AnnotationTool.highlighter) {
+                      scribble.setColor(
+                        Color((color & 0x00FFFFFF) | 0x66000000),
+                      );
+                    } else {
+                      scribble.setColor(Color(color));
+                    }
+                  },
                   child: Container(
                     width: 24,
                     height: 24,
@@ -455,12 +513,12 @@ class _AnnotationToolbar extends ConsumerWidget {
             const SizedBox(height: 26, child: VerticalDivider()),
             IconButton(
               tooltip: '실행 취소',
-              onPressed: state.canUndo ? controller.undo : null,
+              onPressed: scribble.canUndo ? scribble.undo : null,
               icon: const Icon(Icons.undo),
             ),
             IconButton(
               tooltip: '다시 실행',
-              onPressed: state.canRedo ? controller.redo : null,
+              onPressed: scribble.canRedo ? scribble.redo : null,
               icon: const Icon(Icons.redo),
             ),
             IconButton(
@@ -484,11 +542,12 @@ class _AnnotationToolbar extends ConsumerWidget {
             ],
             const SizedBox(height: 26, child: VerticalDivider()),
             IconButton(
-              tooltip: '필기 모드 끝내기',
+              tooltip: '필기 끝내기',
               onPressed: () => controller.setMode(NoteReaderMode.read),
               icon: const Icon(Icons.close),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -582,7 +641,10 @@ class _ReaderDocument extends ConsumerWidget {
               annotation.blockId == null,
         )
         .toList(growable: false);
-    return AppPageBody(
+    return _AnnotatedPageBody(
+      sessionKey: sessionKey,
+      annotations: displayedAnnotations,
+      session: session,
       children: [
         _MetaRow(
           classTitle: classTitle,
@@ -682,7 +744,6 @@ class _ReaderDocument extends ConsumerWidget {
       onAskAi: onAskAi,
       onEditMemo: (memo) => _editMemo(context, ref, memo),
       sessionKey: sessionKey,
-      readerMode: session.mode,
       annotationTool: session.tool,
       annotationsVisible: session.annotationsVisible,
     );
@@ -751,6 +812,216 @@ class _ReaderDocument extends ConsumerWidget {
     if (content.isEmpty || content == memo.content) return;
     await controller.updateMemo(memo, content: content);
   }
+}
+
+/// One continuous annotation plane for the full note document. Strokes are
+/// normalized against the complete document instead of an individual block,
+/// so a gesture can cross headings, paragraphs, images, and the space between
+/// them without being clipped.
+class _AnnotatedPageBody extends ConsumerWidget {
+  const _AnnotatedPageBody({
+    required this.sessionKey,
+    required this.annotations,
+    required this.session,
+    required this.children,
+  });
+
+  final AnnotationSessionKey sessionKey;
+  final List<StudyAnnotation> annotations;
+  final NoteAnnotationSessionState session;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final horizontal = AppLayout.horizontalPaddingFor(context.screenType);
+    final controller = ref.read(
+      noteAnnotationSessionProvider(sessionKey).notifier,
+    );
+    final scribble = ref.watch(_scribbleNotifierProvider(sessionKey));
+    StudyAnnotation? scribbleAnnotation;
+    for (final annotation in annotations) {
+      if (annotation.id == 'scribble-${sessionKey.noteId}') {
+        scribbleAnnotation = annotation;
+        break;
+      }
+    }
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        horizontal,
+        AppLayout.bodyTopPadding,
+        horizontal,
+        AppLayout.bodyBottomPadding,
+      ),
+      child: BlockAnnotationSurface(
+        key: const Key('document-annotation-surface'),
+        blockId: null,
+        annotations: annotations,
+        mode:
+            session.mode == NoteReaderMode.annotate &&
+                    session.tool == AnnotationTool.text
+                ? NoteReaderMode.annotate
+                : NoteReaderMode.read,
+        tool: session.tool,
+        visible: session.annotationsVisible,
+        strokeWidth: session.strokeWidth,
+        colorValue: session.colorValue,
+        onAddStroke:
+            (stroke, type) => controller.addStroke(
+              blockId: null,
+              stroke: stroke,
+              type: type,
+            ),
+        onAddText:
+            (content, x, y) => controller.addText(
+              blockId: null,
+              content: content,
+              x: x,
+              y: y,
+            ),
+        onUpdateText: controller.updateText,
+        onDelete: controller.delete,
+        child: Stack(
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
+            Positioned.fill(
+              child: _OpenSourceDrawingLayer(
+                notifier: scribble,
+                annotation: scribbleAnnotation,
+                active:
+                    session.mode == NoteReaderMode.annotate &&
+                    session.tool != AnnotationTool.hand &&
+                    session.tool != AnnotationTool.text,
+                visible: session.annotationsVisible,
+                tool: session.tool,
+                colorValue: session.colorValue,
+                strokeWidth: session.strokeWidth,
+                onChanged:
+                    (content) => controller.saveScribbleSketch(
+                      existing: scribbleAnnotation,
+                      content: content,
+                    ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OpenSourceDrawingLayer extends StatefulWidget {
+  const _OpenSourceDrawingLayer({
+    required this.notifier,
+    required this.annotation,
+    required this.active,
+    required this.visible,
+    required this.tool,
+    required this.colorValue,
+    required this.strokeWidth,
+    required this.onChanged,
+  });
+
+  final ScribbleNotifier notifier;
+  final StudyAnnotation? annotation;
+  final bool active;
+  final bool visible;
+  final AnnotationTool tool;
+  final int colorValue;
+  final double strokeWidth;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_OpenSourceDrawingLayer> createState() =>
+      _OpenSourceDrawingLayerState();
+}
+
+class _OpenSourceDrawingLayerState extends State<_OpenSourceDrawingLayer> {
+  Timer? _saveTimer;
+  String? _syncedJson;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.notifier.addListener(_scheduleSave);
+    _loadAnnotation();
+    _syncedJson ??= jsonEncode(widget.notifier.currentSketch.toJson());
+    _applyTool();
+  }
+
+  @override
+  void didUpdateWidget(covariant _OpenSourceDrawingLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.notifier != widget.notifier) {
+      oldWidget.notifier.removeListener(_scheduleSave);
+      widget.notifier.addListener(_scheduleSave);
+    }
+    _loadAnnotation();
+    if (oldWidget.tool != widget.tool ||
+        oldWidget.colorValue != widget.colorValue ||
+        oldWidget.strokeWidth != widget.strokeWidth) {
+      _applyTool();
+    }
+  }
+
+  void _loadAnnotation() {
+    final content = widget.annotation?.content;
+    if (content == null || content.isEmpty || content == _syncedJson) return;
+    try {
+      final sketch = Sketch.fromJson(
+        jsonDecode(content) as Map<String, dynamic>,
+      );
+      _syncedJson = content;
+      widget.notifier.setSketch(sketch: sketch, addToUndoHistory: false);
+    } catch (_) {
+      // Ignore annotations created by the legacy drawing implementation.
+    }
+  }
+
+  void _applyTool() {
+    if (widget.tool == AnnotationTool.eraser) {
+      widget.notifier.setEraser();
+    } else if (widget.tool == AnnotationTool.highlighter) {
+      widget.notifier
+        ..setColor(Color((widget.colorValue & 0x00FFFFFF) | 0x66000000))
+        ..setStrokeWidth(
+          math.max(10.0, widget.strokeWidth * 4.5).toDouble(),
+        );
+    } else {
+      widget.notifier
+        ..setColor(Color(widget.colorValue))
+        ..setStrokeWidth(widget.strokeWidth);
+    }
+  }
+
+  void _scheduleSave() {
+    final content = jsonEncode(widget.notifier.currentSketch.toJson());
+    if (content == _syncedJson) return;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 300), () {
+      _syncedJson = content;
+      widget.onChanged(content);
+    });
+  }
+
+  @override
+  void dispose() {
+    _saveTimer?.cancel();
+    widget.notifier.removeListener(_scheduleSave);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    ignoring: !widget.active,
+    child: Opacity(
+      opacity: widget.visible ? 1 : 0,
+      child: Scribble(notifier: widget.notifier),
+    ),
+  );
 }
 
 /// "클래스명 · Week 05 · [학습 진행률 85%]" above the title.
@@ -884,7 +1155,6 @@ class _BlockRenderer extends ConsumerWidget {
     required this.onAskAi,
     required this.onEditMemo,
     required this.sessionKey,
-    required this.readerMode,
     required this.annotationTool,
     required this.annotationsVisible,
   });
@@ -903,7 +1173,6 @@ class _BlockRenderer extends ConsumerWidget {
   final ValueChanged<String?> onAskAi;
   final ValueChanged<StudyAnnotation> onEditMemo;
   final AnnotationSessionKey sessionKey;
-  final NoteReaderMode readerMode;
   final AnnotationTool annotationTool;
   final bool annotationsVisible;
 
@@ -951,7 +1220,9 @@ class _BlockRenderer extends ConsumerWidget {
           BlockAnnotationSurface(
             blockId: block.id,
             annotations: annotations,
-            mode: readerMode,
+            // Existing block-based strokes remain visible for compatibility.
+            // New input is captured by the document-wide surface instead.
+            mode: NoteReaderMode.read,
             tool: annotationTool,
             visible: annotationsVisible,
             strokeWidth:

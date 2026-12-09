@@ -13,6 +13,7 @@ import 'package:tutoring/features/home/presentation/home_screen.dart';
 import 'package:tutoring/features/profile/presentation/screens/my_screen.dart';
 import 'package:tutoring/features/profile/presentation/screens/policy_screen.dart';
 import 'package:tutoring/features/notes/presentation/screens/note_reader_screen.dart';
+import 'package:tutoring/features/notes/presentation/screens/note_canvas_screen.dart';
 import 'package:tutoring/features/notes/presentation/screens/notes_list_screen.dart';
 import 'package:tutoring/features/notes/presentation/screens/tutor_note_editor_screen.dart';
 import 'package:tutoring/features/notes/presentation/screens/tutor_notes_screen.dart';
@@ -101,6 +102,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder:
             (_, state) =>
                 NotesListScreen(classId: state.pathParameters['classId']!),
+      ),
+      GoRoute(
+        path: AppRoutes.noteCanvasPath,
+        builder:
+            (_, state) => NoteCanvasScreen(
+              classId: state.pathParameters['classId']!,
+              noteId: state.pathParameters['noteId']!,
+            ),
       ),
       GoRoute(
         path: AppRoutes.noteReaderPath,

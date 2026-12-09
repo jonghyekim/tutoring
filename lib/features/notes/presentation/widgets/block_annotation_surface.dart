@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:perfect_freehand/perfect_freehand.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/features/notes/domain/entities/study_annotation.dart';
 import 'package:tutoring/features/notes/presentation/controllers/note_annotation_session_controller.dart';
@@ -22,7 +23,7 @@ class BlockAnnotationSurface extends StatefulWidget {
     required this.child,
   });
 
-  final String blockId;
+  final String? blockId;
   final List<StudyAnnotation> annotations;
   final NoteReaderMode mode;
   final AnnotationTool tool;
@@ -155,7 +156,8 @@ class _BlockAnnotationSurfaceState extends State<BlockAnnotationSurface> {
                 ),
               ),
             ),
-          if (widget.mode == NoteReaderMode.annotate)
+          if (widget.mode == NoteReaderMode.annotate &&
+              widget.tool != AnnotationTool.hand)
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
@@ -240,21 +242,32 @@ class _AnnotationPainter extends CustomPainter {
 
   void _drawStroke(Canvas canvas, Size size, AnnotationStroke stroke) {
     if (stroke.points.isEmpty) return;
+    final points = <PointVector>[
+      for (final point in stroke.points)
+        PointVector(point.x * size.width, point.y * size.height),
+    ];
+    final highlighter = (stroke.colorValue >> 24) < 0xFF;
+    final outline = getStroke(
+      points,
+      options: StrokeOptions(
+        size: stroke.width,
+        thinning: highlighter ? 0 : .45,
+        smoothing: .65,
+        streamline: .55,
+        simulatePressure: !highlighter,
+        isComplete: true,
+      ),
+    );
+    if (outline.isEmpty) return;
+
     final paint = Paint()
       ..color = Color(stroke.colorValue)
-      ..strokeWidth = stroke.width
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..style = PaintingStyle.stroke;
-    final path = Path();
-    final first = stroke.points.first;
-    path.moveTo(first.x * size.width, first.y * size.height);
-    for (final point in stroke.points.skip(1)) {
-      path.lineTo(point.x * size.width, point.y * size.height);
+      ..style = PaintingStyle.fill;
+    final path = Path()..moveTo(outline.first.dx, outline.first.dy);
+    for (final point in outline.skip(1)) {
+      path.lineTo(point.dx, point.dy);
     }
-    if (stroke.points.length == 1) {
-      path.lineTo(first.x * size.width + .1, first.y * size.height + .1);
-    }
+    path.close();
     canvas.drawPath(path, paint);
   }
 

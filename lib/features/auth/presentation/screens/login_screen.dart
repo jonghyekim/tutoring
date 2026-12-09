@@ -8,7 +8,6 @@ import 'package:tutoring/core/theme/app_tokens.dart';
 import 'package:tutoring/core/widgets/app_text_field.dart';
 import 'package:tutoring/core/widgets/primary_button.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_controller.dart';
-import 'package:tutoring/features/auth/presentation/widgets/adaptive_auth_frame.dart';
 import 'package:tutoring/features/auth/presentation/widgets/social_sign_in_button.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -45,24 +44,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       );
     });
 
-    return AdaptiveAuthFrame(
-      child: Scaffold(
-        body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screen,
-            AppSpacing.sm,
-            AppSpacing.screen,
-            AppSpacing.xl,
-          ),
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
           child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: MediaQuery.sizeOf(context).height -
-                  MediaQuery.paddingOf(context).vertical -
-                  AppSpacing.xxl,
-            ),
-            child: Column(
-              children: [
+            constraints: const BoxConstraints(maxWidth: 430),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.screen,
+                AppSpacing.sm,
+                AppSpacing.screen,
+                AppSpacing.xl,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: MediaQuery.sizeOf(context).height -
+                      MediaQuery.paddingOf(context).vertical -
+                      AppSpacing.xxl,
+                ),
+                child: Column(
+                  children: [
                 Align(
                   alignment: Alignment.centerLeft,
                   child: IconButton(
@@ -143,10 +144,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   onPressed: authState.isLoading ? null : _resetPassword,
                   child: const Text('비밀번호를 잊으셨나요?'),
                 ),
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
         ),
       ),
     );

@@ -6,7 +6,7 @@ import 'package:tutoring/features/notes/presentation/controllers/note_providers.
 
 enum NoteReaderMode { read, annotate }
 
-enum AnnotationTool { pen, highlighter, text, eraser }
+enum AnnotationTool { hand, pen, highlighter, text, eraser }
 
 typedef AnnotationSessionKey = ({
   String userId,
@@ -114,7 +114,7 @@ class NoteAnnotationSessionController
   }
 
   void addStroke({
-    required String blockId,
+    required String? blockId,
     required AnnotationStroke stroke,
     required AnnotationType type,
   }) {
@@ -138,7 +138,7 @@ class NoteAnnotationSessionController
   }
 
   void addText({
-    required String blockId,
+    required String? blockId,
     required String content,
     required double x,
     required double y,
@@ -161,6 +161,30 @@ class NoteAnnotationSessionController
       positionY: y.clamp(0, 1).toDouble(),
     );
     _applyEdit(_AnnotationEdit(before: null, after: annotation));
+  }
+
+  void saveScribbleSketch({
+    required StudyAnnotation? existing,
+    required String content,
+  }) {
+    final id = 'scribble-${key.noteId}';
+    final before = state.localChanges[id] ?? existing;
+    final now = DateTime.now();
+    final annotation = StudyAnnotation(
+      id: id,
+      userId: key.userId,
+      classId: key.classId,
+      noteId: key.noteId,
+      blockId: null,
+      type: AnnotationType.drawing,
+      content: content,
+      selectedText: null,
+      startOffset: null,
+      endOffset: null,
+      createdAt: before?.createdAt ?? now,
+      updatedAt: now,
+    );
+    _applyEdit(_AnnotationEdit(before: before, after: annotation));
   }
 
   void updateText(

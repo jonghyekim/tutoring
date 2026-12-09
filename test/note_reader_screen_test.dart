@@ -98,6 +98,10 @@ void main() {
       expect(find.text('다음 장: $_week3Title'), findsOneWidget);
       expect(find.text('내 메모'), findsOneWidget);
       expect(find.text('코드 복사'), findsOneWidget);
+      expect(
+        find.byKey(const Key('document-annotation-surface')),
+        findsOneWidget,
+      );
       // The always-on paragraph chips are gone; actions live in the
       // selection toolbar now.
       expect(find.text('문단 강조'), findsNothing);

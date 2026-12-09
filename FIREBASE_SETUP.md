@@ -54,6 +54,9 @@ firebase deploy --only hosting
 
 Firebase Hosting is configured to send every SPA route back to `index.html`, so
 directly opening `/login`, `/role-selection`, or `/home` works after deployment.
+Requests under `/api/**` are sent to the `tugether-ai` Cloud Run service in
+`asia-northeast3`. Run `./tool/deploy_production.sh` to deploy the authenticated
+AI backend, build Flutter Web, and publish Hosting in the correct order.
 
 The implemented flow is onboarding, authentication, role selection, and a
 responsive home backed by preview class data.

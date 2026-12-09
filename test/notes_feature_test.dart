@@ -7,6 +7,7 @@ import 'package:tutoring/features/notes/domain/entities/note_status.dart';
 import 'package:tutoring/features/notes/domain/entities/study_annotation.dart';
 import 'package:tutoring/features/notes/domain/entities/study_note.dart';
 import 'package:tutoring/features/notes/domain/repositories/annotation_repository.dart';
+import 'package:tutoring/features/notes/presentation/controllers/note_annotation_session_controller.dart';
 import 'package:tutoring/features/notes/presentation/controllers/note_providers.dart';
 
 void main() {
@@ -110,6 +111,40 @@ void main() {
       isTrue,
     );
     expect(repository.items, isEmpty);
+  });
+
+  test('document-wide ink is saved without a block id', () async {
+    final repository = _FakeAnnotationRepository();
+    final container = ProviderContainer(
+      overrides: [annotationRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(container.dispose);
+    final key = (
+      userId: 'user-1',
+      classId: 'class-1',
+      noteId: 'note-1',
+    );
+    final controller = container.read(
+      noteAnnotationSessionProvider(key).notifier,
+    );
+
+    controller.addStroke(
+      blockId: null,
+      type: AnnotationType.drawing,
+      stroke: const AnnotationStroke(
+        width: 2.6,
+        colorValue: 0xFF5D4E49,
+        points: [
+          AnnotationPoint(x: .1, y: .2),
+          AnnotationPoint(x: .8, y: .7),
+        ],
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+
+    expect(repository.items, hasLength(1));
+    expect(repository.items.single.blockId, isNull);
+    expect(repository.items.single.strokes.single.points, hasLength(2));
   });
 }
 

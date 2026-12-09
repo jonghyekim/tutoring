@@ -9,6 +9,13 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def _boolean_env(name: str, default: bool) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 @dataclass(frozen=True)
 class Settings:
     gemini_api_key: str = field(
@@ -26,6 +33,15 @@ class Settings:
     )
     gemini_timeout_seconds: float = field(
         default_factory=lambda: float(os.getenv("GEMINI_TIMEOUT_SECONDS", "45"))
+    )
+    firebase_project_id: str = field(
+        default_factory=lambda: os.getenv(
+            "FIREBASE_PROJECT_ID",
+            os.getenv("GOOGLE_CLOUD_PROJECT", "tugether-a3dea"),
+        ).strip()
+    )
+    require_firebase_auth: bool = field(
+        default_factory=lambda: _boolean_env("REQUIRE_FIREBASE_AUTH", True)
     )
     allowed_origins: tuple[str, ...] = field(
         default_factory=lambda: tuple(

@@ -883,9 +883,9 @@ class FakeReviewRepository implements ReviewRepository {
   }) async {
     final item = items[reviewId];
     if (item == null) return;
-    items[reviewId] = item.copyWith(
-      status: ReviewStatus.reviewed,
-      updatedAt: clock(),
+    items[reviewId] = ReviewItem.recordCorrectAnswer(
+      existing: item,
+      now: clock(),
     );
   }
 

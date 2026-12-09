@@ -11,6 +11,7 @@ abstract final class AppRoutes {
   static const classPath = '/classes/:classId';
   static const classNotesPath = '/classes/:classId/notes';
   static const noteReaderPath = '/classes/:classId/notes/:noteId';
+  static const noteCanvasPath = '/classes/:classId/notes/:noteId/canvas';
   static const tutorNotesPath = '/classes/:classId/manage/notes';
   static const newTutorNotePath = '/classes/:classId/manage/notes/new';
   static const editTutorNotePath =
@@ -45,6 +46,8 @@ abstract final class AppRoutes {
   }
 
   static String tutorNotes(String classId) => '/classes/$classId/manage/notes';
+  static String noteCanvas(String classId, String noteId) =>
+      '/classes/$classId/notes/$noteId/canvas';
   static String newTutorNote(String classId) =>
       '/classes/$classId/manage/notes/new';
   static String editTutorNote(String classId, String noteId) =>

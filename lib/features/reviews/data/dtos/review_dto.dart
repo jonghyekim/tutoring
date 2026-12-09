@@ -18,6 +18,8 @@ class ReviewDto {
     required this.wrongCount,
     required this.createdAt,
     required this.updatedAt,
+    required this.fsrsCard,
+    required this.nextReviewAt,
   });
 
   final String id;
@@ -34,6 +36,8 @@ class ReviewDto {
   final int wrongCount;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final Map<String, dynamic>? fsrsCard;
+  final DateTime? nextReviewAt;
 
   factory ReviewDto.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> document,
@@ -59,6 +63,11 @@ class ReviewDto {
     updatedAt:
         (data['updatedAt'] as Timestamp?)?.toDate() ??
         DateTime.fromMillisecondsSinceEpoch(0),
+    fsrsCard:
+        data['fsrsCard'] is Map
+            ? Map<String, dynamic>.from(data['fsrsCard'] as Map)
+            : null,
+    nextReviewAt: (data['nextReviewAt'] as Timestamp?)?.toDate(),
   );
 
   factory ReviewDto.fromDomain(ReviewItem item) => ReviewDto(
@@ -76,6 +85,8 @@ class ReviewDto {
     wrongCount: item.wrongCount,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
+    fsrsCard: item.fsrsCard,
+    nextReviewAt: item.nextReviewAt,
   );
 
   Map<String, Object?> toFirestore() => {
@@ -92,6 +103,9 @@ class ReviewDto {
     'wrongCount': wrongCount,
     'createdAt': Timestamp.fromDate(createdAt),
     'updatedAt': Timestamp.fromDate(updatedAt),
+    'fsrsCard': fsrsCard,
+    'nextReviewAt':
+        nextReviewAt == null ? null : Timestamp.fromDate(nextReviewAt!),
   };
 
   ReviewItem toDomain() => ReviewItem(
@@ -109,5 +123,7 @@ class ReviewDto {
     wrongCount: wrongCount,
     createdAt: createdAt,
     updatedAt: updatedAt,
+    fsrsCard: fsrsCard,
+    nextReviewAt: nextReviewAt,
   );
 }

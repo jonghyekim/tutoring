@@ -3,7 +3,6 @@ import 'package:tutoring/core/firebase/firebase_paths.dart';
 import 'package:tutoring/core/firebase/firestore_batch.dart';
 import 'package:tutoring/features/reviews/data/dtos/review_dto.dart';
 import 'package:tutoring/features/reviews/domain/entities/review_item.dart';
-import 'package:tutoring/features/reviews/domain/entities/review_status.dart';
 
 class ReviewRemoteDataSource {
   ReviewRemoteDataSource(this._firestore);
@@ -93,10 +92,19 @@ class ReviewRemoteDataSource {
   Future<void> markReviewed({
     required String userId,
     required String reviewId,
-  }) => _reviews(userId).doc(reviewId).update({
-    'status': ReviewStatus.reviewed.firestoreValue,
-    'updatedAt': Timestamp.fromDate(DateTime.now()),
-  });
+  }) {
+    final reference = _reviews(userId).doc(reviewId);
+    return _firestore.runTransaction((transaction) async {
+      final snapshot = await transaction.get(reference);
+      if (!snapshot.exists) return;
+      final existing = ReviewDto.fromFirestore(snapshot).toDomain();
+      final next = ReviewItem.recordCorrectAnswer(
+        existing: existing,
+        now: DateTime.now(),
+      );
+      transaction.set(reference, ReviewDto.fromDomain(next).toFirestore());
+    });
+  }
 
   Future<void> deleteReview({
     required String userId,

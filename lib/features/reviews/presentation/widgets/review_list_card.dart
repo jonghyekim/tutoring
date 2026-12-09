@@ -102,7 +102,7 @@ class ReviewRow extends StatelessWidget {
                 child: pending ? texts : Opacity(opacity: 0.7, child: texts),
               ),
               const SizedBox(width: AppSpacing.md),
-              _StatusChip(pending: pending),
+              _StatusChip(item: item),
               const SizedBox(width: AppSpacing.sm),
               const Icon(
                 Icons.chevron_right,
@@ -118,24 +118,34 @@ class ReviewRow extends StatelessWidget {
 }
 
 class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.pending});
+  const _StatusChip({required this.item});
 
-  final bool pending;
+  final ReviewItem item;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: pending ? AppColors.coralSoft : AppColors.sage,
-      borderRadius: BorderRadius.circular(999),
-    ),
-    child: Text(
-      pending ? '복습 필요' : '다시 확인함',
-      style: TextStyle(
-        color: pending ? AppColors.coralDark : AppColors.sageDark,
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) {
+    final pending = item.needsReview;
+    final due = item.nextReviewAt?.toLocal();
+    final label =
+        pending
+            ? '복습 필요'
+            : due == null
+            ? '다시 확인함'
+            : '다음 복습 ${due.month}/${due.day}';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: pending ? AppColors.coralSoft : AppColors.sage,
+        borderRadius: BorderRadius.circular(999),
       ),
-    ),
-  );
+      child: Text(
+        label,
+        style: TextStyle(
+          color: pending ? AppColors.coralDark : AppColors.sageDark,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
 }

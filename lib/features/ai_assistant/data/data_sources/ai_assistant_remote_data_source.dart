@@ -8,21 +8,28 @@ import 'package:tutoring/features/ai_assistant/domain/errors/ai_assistant_except
 class AiAssistantRemoteDataSource {
   AiAssistantRemoteDataSource({
     required this.chatUri,
+    required this.idTokenProvider,
     http.Client? client,
     this.timeout = const Duration(seconds: 35),
   }) : _client = client ?? http.Client();
 
   final Uri chatUri;
+  final Future<String?> Function() idTokenProvider;
   final Duration timeout;
   final http.Client _client;
 
   Future<String> ask(AiChatRequestDto request) async {
     try {
+      final idToken = await idTokenProvider();
+      if (idToken == null || idToken.trim().isEmpty) {
+        throw const AiAssistantException('로그인한 뒤 AI 학습 도우미를 이용해주세요.');
+      }
       final response = await _client
           .post(
             chatUri,
-            headers: const <String, String>{
+            headers: <String, String>{
               'Content-Type': 'application/json; charset=UTF-8',
+              'Authorization': 'Bearer $idToken',
             },
             body: jsonEncode(request.toJson()),
           )
@@ -40,6 +47,8 @@ class AiAssistantRemoteDataSource {
       throw const AiAssistantException(
         'AI 서버 응답 시간이 초과됐어요. 잠시 후 다시 시도해주세요.',
       );
+    } on AiAssistantException {
+      rethrow;
     } on http.ClientException {
       throw const AiAssistantException(
         'AI 서버에 연결할 수 없어요. 백엔드 실행 상태를 확인해주세요.',

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
+from .auth import require_authenticated_user
 from .gemini_client import (
     GeminiAuthenticationError,
     GeminiClient,
@@ -33,7 +34,7 @@ app.add_middleware(
     or None,
     allow_credentials=False,
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 gemini_client = GeminiClient(settings)
@@ -53,7 +54,10 @@ async def health() -> dict[str, str | bool]:
 
 
 @app.post("/api/chat", response_model=ChatResponse)
-async def chat(request: ChatRequest) -> ChatResponse:
+async def chat(
+    request: ChatRequest,
+    _user_id: str = Depends(require_authenticated_user),
+) -> ChatResponse:
     try:
         answer = await gemini_client.chat(build_messages(request))
     except GeminiConfigurationError as exc:

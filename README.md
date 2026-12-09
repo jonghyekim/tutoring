@@ -94,6 +94,9 @@ GEMINI_API_KEY=발급받은_API_키
 GEMINI_MODEL=gemini-3.5-flash-lite
 GEMINI_BASE_URL=https://generativelanguage.googleapis.com
 GEMINI_TIMEOUT_SECONDS=45
+FIREBASE_PROJECT_ID=tugether-a3dea
+# 로컬 테스트에서는 false, 배포 환경에서는 반드시 true
+REQUIRE_FIREBASE_AUTH=false
 ALLOWED_ORIGINS=http://localhost:*,http://127.0.0.1:*,https://tugether-a3dea.web.app
 # 아래는 수업 영상 기능용이며 비워 두면 기본값을 씁니다.
 VIDEO_STORAGE_DIR=
@@ -124,8 +127,7 @@ Web:
 
 ```bash
 flutter pub get
-flutter run -d chrome \
-  --dart-define=AI_API_BASE_URL=http://127.0.0.1:8000
+flutter run -d chrome --dart-define=AI_API_BASE_URL=http://127.0.0.1:8000
 ```
 
 Android 에뮬레이터는 기본값으로 호스트 PC의 `10.0.2.2:8000`을 사용하므로
@@ -142,11 +144,50 @@ flutter run -d <DEVICE_ID> \
   --dart-define=AI_API_BASE_URL=http://192.168.0.10:8000
 ```
 
-개발 빌드에서만 HTTP 연결을 허용하며, 배포 환경에서는 FastAPI 서버를 HTTPS로
-공개하고 해당 주소로 `AI_API_BASE_URL`을 설정해야 합니다. Firebase Hosting의
-Web 앱은 사용자 PC의 `127.0.0.1`에 있는 서버를 직접 사용할 수 없습니다.
+개발 빌드에서만 HTTP 연결을 허용합니다. Firebase Hosting의 Web 앱은
+`/api/**` 요청을 Cloud Run의 `tugether-ai` 서비스로 전달하므로
+별도의 `AI_API_BASE_URL` 없이 빌드할 수 있습니다. Android·iOS 배포 빌드는
+HTTPS Cloud Run URL을 `AI_API_BASE_URL`로 지정합니다.
 
-### 4. AI 연결 문제 확인
+### 4. 프로덕션 배포
+
+Gemini 키는 Flutter 앱이나 Git에 넣지 않습니다. 배포 스크립트가 키를 Google
+Secret Manager에 저장하고 Cloud Run에 비밀 환경변수로 연결합니다. Cloud Run은
+Firebase ID 토큰을 검증하므로 로그인한 사용자만 AI API를 호출할 수 있습니다.
+
+필요 도구:
+
+- Google Cloud CLI(`gcloud`)
+- Firebase CLI(`firebase`)
+- Flutter SDK
+- 결제가 연결된 `tugether-a3dea` Google Cloud 프로젝트
+
+최초 1회 Google Cloud와 Firebase에 로그인한 뒤 실행합니다.
+
+```bash
+gcloud auth login
+firebase login
+./tool/deploy_production.sh
+```
+
+스크립트가 Gemini API 키를 화면에 표시하지 않는 방식으로 입력받고 다음 작업을
+순서대로 수행합니다.
+
+1. Cloud Run·Cloud Build·Secret Manager API 활성화
+2. Gemini 키를 Secret Manager의 새 버전으로 저장
+3. 최소 권한의 Cloud Run 서비스 계정 생성
+4. `backend/Dockerfile`을 이용해 `tugether-ai` 배포
+5. Flutter Web 릴리스 빌드
+6. Firebase Hosting 배포 및 `/api/**` 프록시 적용
+
+모바일 릴리스 빌드는 배포 스크립트가 출력한 Cloud Run URL을 사용합니다.
+
+```bash
+flutter build apk --release \
+  --dart-define=AI_API_BASE_URL=https://YOUR-CLOUD-RUN-URL
+```
+
+### 5. AI 연결 문제 확인
 
 1. `backend/.env`의 `GEMINI_API_KEY`가 실제 발급 키인지 확인합니다.
 2. FastAPI의 `/health`에서 `apiKeyConfigured`가 `true`인지 확인합니다.

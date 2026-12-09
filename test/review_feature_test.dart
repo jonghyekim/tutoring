@@ -49,6 +49,8 @@ void main() {
       expect(item.createdAt, first);
       expect(item.updatedAt, first);
       expect(item.needsReview, isTrue);
+      expect(item.fsrsCard, isNotNull);
+      expect(item.nextReviewAt, isNotNull);
     });
 
     test('repeated miss counts up, keeps createdAt and refreshes the choice',
@@ -67,6 +69,24 @@ void main() {
       final item = record(reviewed, later);
       expect(item.status, ReviewStatus.needsReview);
       expect(item.wrongCount, 2);
+    });
+
+    test('a correct review uses FSRS and activates again when due', () {
+      final missed = record(null, first);
+      final reviewed = ReviewItem.recordCorrectAnswer(
+        existing: missed,
+        now: later,
+      );
+      expect(reviewed.status, ReviewStatus.reviewed);
+      expect(reviewed.nextReviewAt, isNotNull);
+      expect(
+        reviewed.activateIfDue(reviewed.nextReviewAt!),
+        isA<ReviewItem>().having(
+          (item) => item.status,
+          'status',
+          ReviewStatus.needsReview,
+        ),
+      );
     });
   });
 
@@ -98,6 +118,8 @@ void main() {
     expect(stored['wrongCount'], 3);
     expect(stored['lastSelectedOptionIndex'], 2);
     expect(stored['createdAt'], isA<Timestamp>());
+    expect(stored.containsKey('fsrsCard'), isTrue);
+    expect(stored.containsKey('nextReviewAt'), isTrue);
     expect(stored.containsKey('id'), isFalse);
   });
 
