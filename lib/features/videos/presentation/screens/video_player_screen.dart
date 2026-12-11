@@ -8,6 +8,8 @@ import 'package:tutoring/core/theme/app_tokens.dart';
 import 'package:tutoring/core/widgets/app_page_frame.dart';
 import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
 import 'package:tutoring/features/home/presentation/controllers/home_summary.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_moment.dart';
+import 'package:tutoring/features/mascot/presentation/widgets/mascot_corner.dart';
 import 'package:tutoring/features/videos/domain/entities/class_video.dart';
 import 'package:tutoring/features/videos/presentation/controllers/video_labels.dart';
 import 'package:tutoring/features/videos/presentation/controllers/video_providers.dart';
@@ -100,6 +102,11 @@ class VideoPlayerScreen extends ConsumerWidget {
         icon: const Icon(Icons.arrow_back),
       ),
       title: const Text('영상'),
+      // The mascot comes out for a word once the video is there.
+      corner:
+          video == null
+              ? null
+              : const MascotCorner.peek(moment: MascotMoment.videoOpened),
       body: body,
     );
   }

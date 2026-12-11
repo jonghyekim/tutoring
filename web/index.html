@@ -31,6 +31,19 @@
 
   <title>Tugether</title>
   <link rel="manifest" href="manifest.json">
+
+  <!--
+    마스코트(web/mascot/mascot.js)가 쓰는 오픈소스의 위치.
+    'three' 라는 이름을 web/mascot/vendor/ 안의 파일로 연결한다.
+    파일은 캐릭터를 처음 띄울 때만 내려받는다.
+  -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./mascot/vendor/three/build/three.module.js"
+    }
+  }
+  </script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>

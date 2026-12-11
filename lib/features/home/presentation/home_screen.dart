@@ -14,9 +14,13 @@ import 'package:tutoring/features/classes/domain/entities/study_class.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/classes/presentation/widgets/class_add_sheet.dart';
 import 'package:tutoring/features/classes/presentation/widgets/class_info_sheet.dart';
+import 'package:tutoring/features/home/presentation/controllers/home_due_quizzes.dart';
 import 'package:tutoring/features/home/presentation/controllers/home_summary.dart';
 import 'package:tutoring/features/home/presentation/widgets/home_bottom_nav.dart';
 import 'package:tutoring/features/home/presentation/widgets/home_search_sheet.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_moment.dart';
+import 'package:tutoring/features/mascot/presentation/controllers/mascot_providers.dart';
+import 'package:tutoring/features/mascot/presentation/widgets/mascot_corner.dart';
 import 'package:tutoring/features/notes/domain/entities/study_note.dart';
 import 'package:tutoring/features/notes/presentation/controllers/note_providers.dart';
 import 'package:tutoring/features/notifications/presentation/controllers/notification_providers.dart';
@@ -30,6 +34,7 @@ const _assetRoot = 'assets/images/home';
 
 /// 01_Home / 01_Home_Empty: greeting, the day's summary, my classes as book
 /// covers (1 / 2 / 3 columns), and the 홈·캘린더·마이 tabs below desktop.
+/// The mascot lives in the bottom left corner.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -46,13 +51,41 @@ class HomeScreen extends ConsumerWidget {
       );
     }
     final userId = user.uid;
-    final profile = ref.watch(userProfileProvider(userId)).asData?.value;
+    final profileState = ref.watch(userProfileProvider(userId));
+    final profile = profileState.asData?.value;
     final classes = ref.watch(myClassesProvider(userId));
     final isDesktop = context.screenType == ScreenType.desktop;
     final displayName = _displayName(profile?.name, user.email);
+    // Room under the last card, so it can be scrolled clear of the mascot.
+    final mascotShown = ref.watch(mascotShownProvider);
+    final mascotRoom =
+        mascotShown ? MascotCorner.reservedHeight(context.screenType) : 0.0;
+    // What the mascot remarks on: who came in, and a quiz that is due
+    // soon. The deadlines are read only while it makes remarks.
+    final mascotChatty =
+        mascotShown &&
+        ref.watch(mascotTalkProvider.select((state) => state.chatty));
+    final dueInDays =
+        mascotChatty ? ref.watch(homeNearestDeadlineProvider(userId)) : null;
+    final mascot = MascotCorner(
+      home: true,
+      audience:
+          !profileState.hasValue && !profileState.hasError
+              ? null
+              : profile?.role == UserRole.tutor
+              ? MascotAudience.tutor
+              : MascotAudience.student,
+      deadline: switch (dueInDays) {
+        0 => MascotDeadline.today,
+        1 => MascotDeadline.tomorrow,
+        _ => null,
+      },
+    );
 
     return AppResponsiveScaffold(
       maxWidth: AppLayout.dashboardMaxWidth,
+      floatingActionButton: mascot,
+      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       appBar: _HomeHeader(
         userId: userId,
         onSearchPressed: () => showHomeSearchSheet(context, userId: userId),
@@ -66,7 +99,7 @@ class HomeScreen extends ConsumerWidget {
         child: AppPageBody(
           physics: const AlwaysScrollableScrollPhysics(),
           top: 36,
-          bottom: 48,
+          bottom: 48 + mascotRoom,
           children: [
             _Greeting(displayName: displayName),
             classes.when(

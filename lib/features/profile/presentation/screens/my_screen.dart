@@ -16,6 +16,7 @@ import 'package:tutoring/features/classes/domain/entities/study_class.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
 import 'package:tutoring/features/home/presentation/controllers/home_summary.dart';
 import 'package:tutoring/features/home/presentation/widgets/home_bottom_nav.dart';
+import 'package:tutoring/features/mascot/presentation/controllers/mascot_providers.dart';
 import 'package:tutoring/features/notes/presentation/controllers/note_providers.dart';
 import 'package:tutoring/features/profile/domain/account_reauth.dart';
 import 'package:tutoring/features/profile/presentation/content/policy_texts.dart';
@@ -30,6 +31,8 @@ class MyScreen extends ConsumerWidget {
 
   static const deleteConfirmFieldKey = Key('delete-confirm-field');
   static const deletePasswordFieldKey = Key('delete-password-field');
+  static const mascotSwitchKey = Key('my-mascot-switch');
+  static const mascotChatSwitchKey = Key('my-mascot-chat-switch');
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -101,6 +104,12 @@ class _MyBody extends ConsumerWidget {
             : (user.email?.split('@').first ?? '학습자');
     final busy = ref.watch(profileControllerProvider).isLoading;
     final email = user.email;
+    final mascotOn = ref.watch(
+      mascotTalkProvider.select((state) => state.enabled),
+    );
+    final mascotChatty = ref.watch(
+      mascotTalkProvider.select((state) => state.chatty),
+    );
 
     return AppPageBody(
       children: [
@@ -139,6 +148,46 @@ class _MyBody extends ConsumerWidget {
                 subtitle: email,
                 enabled: !busy,
                 onTap: () => _sendPasswordReset(context, ref, email),
+              ),
+            // Only where the mascot can be drawn (web).
+            if (ref.watch(mascotSupportedProvider))
+              _SettingTile(
+                icon: Icons.pets_outlined,
+                title: '햄스터 보기',
+                subtitle: '홈 왼쪽 아래에서 쉴 때를 알려줘요',
+                onTap:
+                    () => ref
+                        .read(mascotTalkProvider.notifier)
+                        .setEnabled(!mascotOn),
+                trailing: Switch(
+                  key: MyScreen.mascotSwitchKey,
+                  value: mascotOn,
+                  onChanged:
+                      (value) => ref
+                          .read(mascotTalkProvider.notifier)
+                          .setEnabled(value),
+                  activeTrackColor: AppColors.coral,
+                ),
+              ),
+            // Off, the mascot only suggests breaks.
+            if (ref.watch(mascotSupportedProvider) && mascotOn)
+              _SettingTile(
+                icon: Icons.chat_bubble_outline,
+                title: '햄스터 한마디',
+                subtitle: '홈에 오거나 퀴즈를 시작할 때 한마디씩 해요',
+                onTap:
+                    () => ref
+                        .read(mascotTalkProvider.notifier)
+                        .setChatty(!mascotChatty),
+                trailing: Switch(
+                  key: MyScreen.mascotChatSwitchKey,
+                  value: mascotChatty,
+                  onChanged:
+                      (value) => ref
+                          .read(mascotTalkProvider.notifier)
+                          .setChatty(value),
+                  activeTrackColor: AppColors.coral,
+                ),
               ),
           ],
         ),
@@ -571,6 +620,7 @@ class _SettingTile extends StatelessWidget {
     this.subtitle,
     this.destructive = false,
     this.enabled = true,
+    this.trailing,
   });
 
   final IconData icon;
@@ -579,6 +629,9 @@ class _SettingTile extends StatelessWidget {
   final VoidCallback onTap;
   final bool destructive;
   final bool enabled;
+
+  /// Shown at the right instead of the arrow, such as a switch.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -633,11 +686,12 @@ class _SettingTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: AppColors.textFaint,
-              ),
+              trailing ??
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: AppColors.textFaint,
+                  ),
             ],
           ),
         ),

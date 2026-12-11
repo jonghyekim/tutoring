@@ -18,6 +18,8 @@ import 'package:tutoring/features/ai_assistant/presentation/controllers/ai_note_
 import 'package:tutoring/features/ai_assistant/presentation/widgets/ai_chat_sheet.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
 import 'package:tutoring/features/classes/presentation/controllers/class_providers.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_moment.dart';
+import 'package:tutoring/features/mascot/presentation/widgets/mascot_corner.dart';
 import 'package:tutoring/features/notes/domain/entities/note_block.dart';
 import 'package:tutoring/features/notes/domain/entities/study_annotation.dart';
 import 'package:tutoring/features/notes/domain/entities/study_note.dart';
@@ -54,6 +56,9 @@ class NoteReaderScreen extends ConsumerWidget {
   final String classId;
   final String noteId;
   final String? targetBlockId;
+
+  /// Height of the "AI에게 질문" button (56) and a gap above it.
+  static const aiButtonRow = 64.0;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -166,6 +171,15 @@ class NoteReaderScreen extends ConsumerWidget {
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+      // The mascot comes out for a word when the note opens. On a phone
+      // its bubble reaches the AI button, so it stands above that row.
+      corner: MascotCorner.peek(
+        moment: MascotMoment.noteOpened,
+        lift:
+            context.screenType == ScreenType.mobile
+                ? NoteReaderScreen.aiButtonRow
+                : 0,
+      ),
       actions: [
         IconButton(
           tooltip:
