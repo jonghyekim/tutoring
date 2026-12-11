@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_exercise.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_framing.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_gesture.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_stats.dart';
@@ -38,6 +39,16 @@ class UnsupportedMascotEngine implements MascotEngine {
 
   @override
   void playGesture(MascotGesture gesture) {}
+
+  @override
+  void playExercise(
+    MascotExercise exercise, {
+    void Function(int count)? onCount,
+    void Function()? onDone,
+  }) {}
+
+  @override
+  void stopExercise() {}
 
   @override
   void setFraming(MascotFraming framing) {}

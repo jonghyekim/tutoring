@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_exercise.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_speech.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_trigger.dart';
 import 'package:tutoring/features/mascot/domain/mascot_lines.dart';
@@ -9,7 +12,8 @@ import 'package:tutoring/features/mascot/presentation/services/mascot_prefs.dart
 
 /// The app's talk controller on a clock the test moves by hand. Remarks
 /// are off: this file is about suggestions (remarks have
-/// `mascot_remarks_test.dart`).
+/// `mascot_remarks_test.dart`). Of several exercises it shows the first it
+/// may, unless the test sets [roll].
 class _Rig {
   _Rig({bool hidden = false})
     : prefs = MemoryMascotPrefs(hidden: hidden, chatty: false) {
@@ -17,6 +21,7 @@ class _Rig {
       overrides: [
         mascotClockProvider.overrideWithValue(() => now),
         mascotPrefsProvider.overrideWithValue(prefs),
+        mascotRollProvider.overrideWithValue((count) => roll(count)),
       ],
     );
     addTearDown(container.dispose);
@@ -27,6 +32,7 @@ class _Rig {
   late final ProviderContainer container;
   late final MascotTalkController talk;
   DateTime now = DateTime(2026, 12, 6, 14);
+  int Function(int count) roll = (_) => 0;
 
   MascotTalkState get state => container.read(mascotTalkProvider);
   String? get message => state.speech?.message;
@@ -198,17 +204,103 @@ void main() {
   });
 
   group('replies', () {
-    test('할래 shows the stretch line and cheers', () {
+    test('할래 shows an exercise to follow', () {
       final rig = _Rig()..talk.hostAttached();
       rig.talk.notifyFinished(MascotTrigger.quizFinished);
+      expect(rig.state.exercise, isNull);
       rig.talk.reply(MascotReply.accept);
 
       final speech = rig.state.speech!;
-      expect(speech.message, MascotLines.stretching.message);
-      expect(speech.actions.single.reply, MascotReply.done);
+      expect(rig.state.exercise, MascotExercise.jumpingJacks);
+      expect(speech.id, 'exercise.jumping_jacks');
+      expect(speech.title, '팔 벌려 뛰기');
+      expect(speech.message, startsWith(MascotLines.followMe));
+      expect(speech.actions.map((action) => action.reply), [
+        MascotReply.done,
+        MascotReply.another,
+      ]);
+      expect(speech.actions.first.primary, isTrue);
       expect(speech.offersStop, isFalse);
-      expect(rig.state.reaction, MascotReaction.cheer);
+      // The exercise is the movement: no cheer on top of it.
+      expect(rig.state.reaction, MascotReaction.follow);
       expect(rig.state.reactionCount, 2);
+    });
+
+    test('다른 거 shows another exercise, never the same twice in a row', () {
+      final rig = _Rig()..talk.hostAttached();
+      rig.talk.tapMascot();
+      rig.talk.reply(MascotReply.accept);
+      expect(rig.state.exercise, MascotExercise.jumpingJacks);
+
+      rig.talk.reply(MascotReply.another);
+      expect(rig.state.exercise, MascotExercise.bigStretch);
+      expect(rig.state.speech!.title, '기지개');
+      expect(rig.state.reaction, MascotReaction.follow);
+      expect(rig.state.reactionCount, 3);
+
+      // The first one may come again after another.
+      rig.talk.reply(MascotReply.another);
+      expect(rig.state.exercise, MascotExercise.jumpingJacks);
+
+      // Whatever the roll, the next one differs from the one before.
+      for (var pick = 0; pick < 40; pick++) {
+        rig.roll = (count) => pick % count;
+        final before = rig.state.exercise;
+        rig.talk.reply(MascotReply.another);
+        expect(rig.state.exercise, isNot(before));
+        expect(rig.state.exercise, isNotNull);
+      }
+    });
+
+    test('every exercise can be picked', () {
+      final rig = _Rig()..talk.hostAttached();
+      rig.talk.tapMascot();
+      rig.talk.reply(MascotReply.accept);
+      final seen = {rig.state.exercise};
+      rig.roll = math.Random(7).nextInt;
+      for (var pick = 0; pick < 300; pick++) {
+        rig.talk.reply(MascotReply.another);
+        seen.add(rig.state.exercise);
+      }
+      expect(seen, MascotExercise.values.toSet());
+    });
+
+    test('다른 거 means nothing while no exercise is shown', () {
+      final rig = _Rig()..talk.hostAttached();
+      rig.talk.notifyFinished(MascotTrigger.quizFinished);
+      rig.talk.reply(MascotReply.another);
+      expect(rig.message, contains('퀴즈 끝'));
+      expect(rig.state.exercise, isNull);
+      expect(rig.state.reactionCount, 1);
+    });
+
+    test('closing the bubble ends the exercise', () {
+      final rig = _Rig()..talk.hostAttached();
+      rig.talk.tapMascot();
+      rig.talk.reply(MascotReply.accept);
+      rig.talk.close();
+      expect(rig.state.speech, isNull);
+      expect(rig.state.exercise, isNull);
+      expect(rig.state.reaction, MascotReaction.nod);
+    });
+
+    test('so does leaving the screen the mascot stands on', () {
+      final rig = _Rig()..talk.hostAttached();
+      rig.talk.tapMascot();
+      rig.talk.reply(MascotReply.accept);
+      rig.talk.hostDetached();
+      expect(rig.state.speech, isNull);
+      expect(rig.state.exercise, isNull);
+    });
+
+    test('turning the remarks off leaves a shown exercise alone', () {
+      final rig = _Rig()..talk.hostAttached();
+      rig.talk.tapMascot();
+      rig.talk.reply(MascotReply.accept);
+      rig.talk.setChatty(true);
+      rig.talk.setChatty(false);
+      expect(rig.state.exercise, MascotExercise.jumpingJacks);
+      expect(rig.state.speech!.title, '팔 벌려 뛰기');
     });
 
     testWidgets('다 했어 praises, then the bubble closes by itself', (
@@ -220,6 +312,7 @@ void main() {
       rig.talk.reply(MascotReply.done);
 
       expect(rig.message, MascotLines.praise.message);
+      expect(rig.state.exercise, isNull);
       expect(rig.state.speech!.actions, isEmpty);
       expect(rig.state.reaction, MascotReaction.praise);
 
@@ -255,13 +348,14 @@ void main() {
   });
 
   group('tapping the mascot', () {
-    test('greets and offers a stretch right now', () {
+    test('greets and offers an exercise right now', () {
       final rig = _Rig()..talk.hostAttached();
       rig.talk.tapMascot();
 
       final speech = rig.state.speech!;
       expect(speech.message, MascotLines.greeting.message);
-      expect(speech.actions.single.label, MascotLines.stretchNowLabel);
+      expect(speech.actions.single.label, MascotLines.exerciseNowLabel);
+      expect(speech.actions.single.reply, MascotReply.accept);
       expect(speech.offersStop, isFalse);
       expect(rig.state.reaction, MascotReaction.greet);
     });
@@ -274,12 +368,12 @@ void main() {
       expect(rig.state.reactionCount, 1);
     });
 
-    test('a stretch taken from the greeting starts the quiet time', () {
+    test('an exercise taken from the greeting starts the quiet time', () {
       final rig = _Rig()..talk.hostAttached();
       rig.use(24);
       rig.talk.tapMascot();
       rig.talk.reply(MascotReply.accept);
-      expect(rig.message, MascotLines.stretching.message);
+      expect(rig.state.exercise, isNotNull);
       rig.talk.close();
 
       rig.talk.notifyFinished(MascotTrigger.quizFinished);
@@ -359,6 +453,7 @@ void main() {
       ..hostDetached()
       ..tapMascot()
       ..reply(MascotReply.accept)
+      ..reply(MascotReply.another)
       ..close()
       ..setEnabled(false)
       ..signedOut();
@@ -369,13 +464,18 @@ void main() {
       for (final trigger in MascotTrigger.values)
         MascotLines.invitation(trigger, usedMinutes: 25),
       MascotLines.greeting,
-      MascotLines.stretching,
+      for (final exercise in MascotExercise.values)
+        MascotLines.exercise(exercise),
       MascotLines.praise,
     ];
     for (final speech in speeches) {
       expect(speech.message, isNot(contains('좋대')));
       expect(speech.message, isNot(contains('효과')));
-      expect(speech.note, isNull);
+      // A note is there only with where its claim comes from, at the end.
+      final note = speech.note;
+      if (note != null) {
+        expect(note, matches(RegExp(r'\. \([^()]+\)$')), reason: speech.id);
+      }
       expect(speech.actions.length, lessThanOrEqualTo(2));
     }
   });

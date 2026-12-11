@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_exercise.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_framing.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_gesture.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_stats.dart';
@@ -13,6 +14,7 @@ class MascotCapabilities {
     this.expressions = const [],
     this.morphs = const [],
     this.gestures = const [],
+    this.exercises = const [],
   });
 
   /// Keys of the expressions the character has (`happy`, `aa`, ...).
@@ -24,6 +26,9 @@ class MascotCapabilities {
 
   /// Keys of the gestures `mascot.js` can play.
   final List<String> gestures;
+
+  /// Keys of the exercises in `exercises.js`.
+  final List<String> exercises;
 }
 
 /// The character could not be shown.
@@ -72,7 +77,24 @@ abstract class MascotEngine {
   /// Lets the eyes follow the pointer again after [setLook].
   void releaseLook();
 
+  /// Plays [gesture] once. Does nothing while an exercise is shown.
   void playGesture(MascotGesture gesture);
+
+  /// Shows [exercise] from its start, in place of whatever the character
+  /// was doing.
+  ///
+  /// [onCount] is called when the character begins a repetition, with 1 for
+  /// the first; [onDone] once it has done them all and stands again.
+  /// Neither is called after [stopExercise] or after another exercise was
+  /// started.
+  void playExercise(
+    MascotExercise exercise, {
+    void Function(int count)? onCount,
+    void Function()? onDone,
+  });
+
+  /// Lets the character stand again.
+  void stopExercise();
 
   void setFraming(MascotFraming framing);
 

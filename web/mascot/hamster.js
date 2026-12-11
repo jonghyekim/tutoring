@@ -547,13 +547,17 @@ export class Hamster {
   constructor() {
     /** 장면에 넣을 물체. */
     this.object = new THREE.Group();
-    /** 이름으로 찾는 관절. mascot.js 가 rotation 을 바꾼다. */
+    /** 이름으로 찾는 관절. mascot.js 가 rotation 을 바꾸고, 자리는 setShift 로 옮긴다. */
     this.joints = {};
-    /** 구도별로 화면에 담을 범위 (위, 아래, 너비). */
+    /**
+     * 구도별로 화면에 담을 범위 (위, 아래, 너비). wide 는 운동할 때 쓴다:
+     * 팔을 벌리거나 몸을 기울이거나 뛰어도 잘리지 않게 전신보다 넓다.
+     */
     this.frames = {
       face: { top: 1.08, bottom: 0.33, width: 1.0 },
       bust: { top: 1.1, bottom: 0.12, width: 1.08 },
       full: { top: 1.16, bottom: -0.05, width: 1.02 },
+      wide: { top: 1.25, bottom: -0.05, width: 1.26 },
     };
 
     this._disposables = [];
@@ -617,6 +621,8 @@ export class Hamster {
     const joint = new THREE.Group();
     joint.name = name;
     joint.position.set(x, y, z);
+    // 원래 자리. setShift 가 여기서부터 옮긴다.
+    joint.userData.base = [x, y, z];
     parent.add(joint);
     this.joints[name] = joint;
     return joint;
@@ -668,10 +674,11 @@ export class Hamster {
     this.object.add(root);
     this._root = root;
 
+    // 발도 관절이다. 팔 벌려 뛰기처럼 발을 벌릴 때 자리를 옮긴다.
     const footGeometry = new THREE.SphereGeometry(1, 22, 14);
     for (const side of [1, -1]) {
-      const foot = this._mesh(footGeometry, this.materials.paw, root);
-      foot.position.set(side * 0.125, 0.036, 0.1);
+      const joint = this._joint(side > 0 ? 'leftFoot' : 'rightFoot', root, side * 0.125, 0.036, 0.1);
+      const foot = this._mesh(footGeometry, this.materials.paw, joint);
       foot.scale.set(0.078, 0.04, 0.105);
       foot.rotation.y = side * 0.25;
     }
@@ -845,6 +852,14 @@ export class Hamster {
     // 높이 뜰수록 그림자가 작고 옅어진다.
     const s = 1 - Math.min(lift * 2.5, 0.4);
     this._shadow.scale.set(s, 1, s);
+  }
+
+  /** 관절을 원래 자리에서 (x, y, z) 만큼 옮긴다. 0, 0, 0 이면 원래 자리. */
+  setShift(name, x, y, z) {
+    const joint = this.joints[name];
+    if (!joint) return;
+    const base = joint.userData.base;
+    joint.position.set(base[0] + x, base[1] + y, base[2] + z);
   }
 
   /** 귀 까딱임. 값은 0~1. 귀가 앞으로 접히면서 안쪽으로 선다. */

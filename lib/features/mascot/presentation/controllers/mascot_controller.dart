@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_exercise.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_expression.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_framing.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_gesture.dart';
@@ -35,6 +36,13 @@ class MascotController extends ChangeNotifier {
   MascotFraming _framing;
   int _maxFps = 60;
   MascotStats? _stats;
+  MascotExercise? _exercise;
+  MascotExercise? _finishedExercise;
+  int _exerciseCount = 0;
+
+  /// Goes up with every exercise started or stopped, so that what an
+  /// earlier one still reports is not taken for the current one.
+  int _exerciseRun = 0;
   bool _disposed = false;
 
   MascotStatus get status => _status;
@@ -53,6 +61,23 @@ class MascotController extends ChangeNotifier {
     for (final gesture in MascotGesture.values)
       if (_capabilities.gestures.contains(gesture.key)) gesture,
   ];
+
+  /// Exercises this character can show, in the order of [MascotExercise].
+  List<MascotExercise> get exercises => [
+    for (final exercise in MascotExercise.values)
+      if (_capabilities.exercises.contains(exercise.key)) exercise,
+  ];
+
+  /// The exercise the character is showing, or null when it just stands.
+  MascotExercise? get exercise => _exercise;
+
+  /// Which repetition of [exercise] the character is on: 0 while it gets
+  /// ready, then 1, 2, ... up to [MascotExercise.reps].
+  int get exerciseCount => _exerciseCount;
+
+  /// The exercise the character has done to its end and not followed with
+  /// another; null while it shows one and after [stopExercise].
+  MascotExercise? get finishedExercise => _finishedExercise;
 
   /// The mood last applied, or null once a slider changed the face by hand.
   MascotMood? get mood => _mood;
@@ -111,6 +136,44 @@ class MascotController extends ChangeNotifier {
   }
 
   void play(MascotGesture gesture) => engine.playGesture(gesture);
+
+  /// Shows [exercise] from its start. Listeners are told at every
+  /// repetition and when the character has finished and stands again.
+  void startExercise(MascotExercise exercise) {
+    final run = ++_exerciseRun;
+    _exercise = exercise;
+    _finishedExercise = null;
+    _exerciseCount = 0;
+    engine.playExercise(
+      exercise,
+      onCount: (count) {
+        if (_disposed || run != _exerciseRun) return;
+        _exerciseCount = count;
+        notifyListeners();
+      },
+      onDone: () {
+        if (_disposed || run != _exerciseRun) return;
+        _exercise = null;
+        _finishedExercise = exercise;
+        _exerciseCount = 0;
+        notifyListeners();
+      },
+    );
+    notifyListeners();
+  }
+
+  /// Stops the exercise; the character stands again. Also forgets the one
+  /// it had finished.
+  void stopExercise() {
+    if (_exercise == null && _finishedExercise == null) return;
+    _exerciseRun++;
+    final running = _exercise != null;
+    _exercise = null;
+    _finishedExercise = null;
+    _exerciseCount = 0;
+    if (running) engine.stopExercise();
+    notifyListeners();
+  }
 
   void setFraming(MascotFraming framing) {
     _framing = framing;

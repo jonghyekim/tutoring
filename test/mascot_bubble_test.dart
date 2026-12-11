@@ -49,6 +49,45 @@ Widget _host(
 );
 
 void main() {
+  testWidgets('shows how far an exercise has got, when told', (tester) async {
+    Widget bubble({String? progress, String? hint}) => MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.bottomLeft,
+          child: MascotBubble(
+            speech: _guide,
+            progress: progress,
+            progressHint: hint,
+            onReply: (_) {},
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpAtSize(bubble(), TestScreenSizes.phone);
+    expect(find.byKey(MascotBubble.progressKey), findsNothing);
+
+    await tester.pumpAtSize(
+      bubble(progress: '3 / 10', hint: '10번'),
+      TestScreenSizes.phone,
+    );
+    expect(
+      tester.widget<Text>(find.byKey(MascotBubble.progressKey)).data,
+      '3 / 10',
+    );
+    expect(find.text('10번'), findsOneWidget);
+    // Between the note and the buttons.
+    final progress = tester.getRect(find.byKey(MascotBubble.progressKey));
+    expect(
+      progress.top,
+      greaterThan(tester.getRect(find.textContaining('어디에 좋은지')).bottom),
+    );
+    expect(progress.bottom, lessThan(tester.getRect(find.text('따라 할게')).top));
+    expect(tester.takeException(), isNull);
+  });
+
   testAtScreenSizes(
     'holds a title, a message, a note, two buttons and 그만 보기',
     () => _host(_guide),

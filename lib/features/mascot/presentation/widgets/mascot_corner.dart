@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_exercise.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_framing.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_gesture.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_moment.dart';
@@ -33,6 +34,10 @@ import 'package:tutoring/features/mascot/presentation/widgets/mascot_view.dart';
 /// A screen whose content reaches the bottom should keep [reservedHeight]
 /// free there, or [talkingHeight] when the mascot talks as soon as the
 /// screen shows (see `MascotSafeBody`).
+///
+/// While it shows an exercise for the learner to follow it is bigger
+/// ([exerciseSizeFor]) and its bubble counts the repetitions. It then
+/// covers some of the page for a while; no room is kept for that.
 ///
 /// **Peeking** ([MascotCorner.peek]): on a screen for working (a quiz, a
 /// note, a video) it is not there. When the screen opens it asks the mascot
@@ -108,6 +113,18 @@ class MascotCorner extends ConsumerStatefulWidget {
   static Size sizeFor(ScreenType type) =>
       type == ScreenType.mobile ? const Size(96, 112) : const Size(120, 140);
 
+  /// Its size while it shows an exercise, big enough to follow.
+  static Size exerciseSizeFor(ScreenType type) =>
+      type == ScreenType.mobile ? const Size(144, 168) : const Size(240, 280);
+
+  /// How long it takes to grow for an exercise and to shrink back.
+  static const growTime = Duration(milliseconds: 240);
+
+  /// What the bubble shows before the first repetition, and after the last
+  /// one behind the count.
+  static const readyLabel = '준비!';
+  static const finishedLabel = '끝!';
+
   /// Height the mascot takes at the bottom of a screen, margins included.
   static double reservedHeight(ScreenType type) =>
       sizeFor(type).height + margin * 2;
@@ -132,6 +149,9 @@ class _MascotCornerState extends ConsumerState<MascotCorner> {
   MascotController? _controller;
   bool _readySeen = false;
   MascotReaction? _pendingReaction;
+
+  /// The exercise the character was last told to show.
+  MascotExercise? _shownExercise;
   Timer? _calmTimer;
 
   /// Peeking only: the mascot is out for its remark; it is slipping away;
@@ -194,9 +214,10 @@ class _MascotCornerState extends ConsumerState<MascotCorner> {
         framing: MascotFraming.full,
       );
       // A peeking mascot is there only to talk, so it never idles.
-      final controller = MascotController(engine, framing: MascotFraming.full)
-        ..setMaxFps(_isPeek ? MascotCorner.livelyFps : MascotCorner.idleFps)
-        ..addListener(_onCharacterChanged);
+      final controller =
+          MascotController(engine, framing: MascotFraming.full)
+            ..setMaxFps(_isPeek ? MascotCorner.livelyFps : MascotCorner.idleFps)
+            ..addListener(_onCharacterChanged);
       _controller = controller;
       unawaited(controller.start());
     } else if (!draw && _controller != null) {
@@ -214,6 +235,7 @@ class _MascotCornerState extends ConsumerState<MascotCorner> {
     _controller = null;
     _readySeen = false;
     _pendingReaction = null;
+    _shownExercise = null;
   }
 
   /// Tells the talk controller that this corner is (not) on screen.
@@ -296,11 +318,13 @@ class _MascotCornerState extends ConsumerState<MascotCorner> {
     if (!controller.isReady || _readySeen) return;
     _readySeen = true;
     // Catch up with what happened while the character was still loading.
-    _showMood(talking: _speechOf(ref.read(mascotTalkProvider)) != null);
+    final talk = ref.read(mascotTalkProvider);
+    _followExercise(talk);
+    _showMood(talk);
     final pending = _pendingReaction;
     if (pending != null) {
       _pendingReaction = null;
-      controller.play(_gestureOf(pending));
+      _play(pending);
     }
   }
 
@@ -315,6 +339,9 @@ class _MascotCornerState extends ConsumerState<MascotCorner> {
     if (_isPeek) _comeOrGo(talking: talking);
     final controller = _controller;
     if (controller == null) return;
+    // First, so that a gesture is not asked for while the character still
+    // shows the exercise that has just ended.
+    _followExercise(next);
     final reaction = next.reaction;
     // A peeking mascot moves only for its own remark, a standing one not
     // for the remarks of others.
@@ -326,15 +353,41 @@ class _MascotCornerState extends ConsumerState<MascotCorner> {
         if (controller.maxFps != MascotCorner.livelyFps) {
           controller.setMaxFps(MascotCorner.livelyFps);
         }
-        _showMood(talking: talking);
-        controller.play(_gestureOf(reaction));
+        _showMood(next);
+        _play(reaction);
       } else {
         _pendingReaction = reaction;
       }
     } else if (controller.isReady) {
-      _showMood(talking: talking);
+      _showMood(next);
     }
     if (!_isPeek) _setPace(talking: talking);
+  }
+
+  /// The exercise this corner's mascot is to show: a peeking one shows
+  /// none.
+  MascotExercise? _exerciseOf(MascotTalkState talk) =>
+      _isPeek ? null : talk.exercise;
+
+  /// Has the character show the exercise the bubble is about, or stand
+  /// again once the bubble is about something else. Waits for a character
+  /// that is still loading.
+  void _followExercise(MascotTalkState talk) {
+    final controller = _controller;
+    if (controller == null || !controller.isReady) return;
+    final wanted = _exerciseOf(talk);
+    if (wanted == _shownExercise) return;
+    _shownExercise = wanted;
+    if (wanted == null) {
+      controller.stopExercise();
+    } else {
+      controller.startExercise(wanted);
+    }
+  }
+
+  void _play(MascotReaction reaction) {
+    final gesture = _gestureOf(reaction);
+    if (gesture != null) _controller?.play(gesture);
   }
 
   /// Peeking: comes out when its remark opens, and leaves a moment after
@@ -367,10 +420,13 @@ class _MascotCornerState extends ConsumerState<MascotCorner> {
     }
   }
 
-  void _showMood({required bool talking}) {
+  /// Happy while it talks. An exercise brings its own face, so the mood
+  /// stays out of its way.
+  void _showMood(MascotTalkState talk) {
     final controller = _controller;
     if (controller == null) return;
-    final mood = talking ? MascotMood.happy : MascotMood.neutral;
+    final happy = _speechOf(talk) != null && _exerciseOf(talk) == null;
+    final mood = happy ? MascotMood.happy : MascotMood.neutral;
     if (controller.mood != mood) controller.applyMood(mood);
   }
 
@@ -391,13 +447,27 @@ class _MascotCornerState extends ConsumerState<MascotCorner> {
     });
   }
 
-  static MascotGesture _gestureOf(MascotReaction reaction) =>
+  static MascotGesture? _gestureOf(MascotReaction reaction) =>
       switch (reaction) {
         MascotReaction.greet => MascotGesture.wave,
         MascotReaction.cheer => MascotGesture.cheer,
         MascotReaction.nod => MascotGesture.nod,
         MascotReaction.praise => MascotGesture.wave,
+        MascotReaction.follow => null,
       };
+
+  /// How far the character has got with [exercise], for the bubble.
+  static String _progressOf(
+    MascotController controller,
+    MascotExercise exercise,
+  ) {
+    if (controller.finishedExercise == exercise) {
+      return '${exercise.reps} / ${exercise.reps} ${MascotCorner.finishedLabel}';
+    }
+    final count =
+        controller.exercise == exercise ? controller.exerciseCount : 0;
+    return count == 0 ? MascotCorner.readyLabel : '$count / ${exercise.reps}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -405,7 +475,11 @@ class _MascotCornerState extends ConsumerState<MascotCorner> {
     if (controller == null) return const SizedBox.shrink();
     final talk = ref.watch(mascotTalkProvider);
     final speech = _speechOf(talk);
-    final size = MascotCorner.sizeFor(context.screenType);
+    final exercise = _exerciseOf(talk);
+    final size =
+        exercise == null
+            ? MascotCorner.sizeFor(context.screenType)
+            : MascotCorner.exerciseSizeFor(context.screenType);
     final roomWidth =
         MediaQuery.sizeOf(context).width - MascotCorner.margin * 2;
     // A tap says hello or closes a remark; while a suggestion is open its
@@ -421,9 +495,12 @@ class _MascotCornerState extends ConsumerState<MascotCorner> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          SizedBox.fromSize(
+          AnimatedContainer(
             key: MascotCorner.hamsterKey,
-            size: size,
+            duration: MascotCorner.growTime,
+            curve: Curves.easeOutCubic,
+            width: size.width,
+            height: size.height,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -464,12 +541,23 @@ class _MascotCornerState extends ConsumerState<MascotCorner> {
                 ),
                 child: _PopIn(
                   key: ValueKey(talk.reactionCount),
-                  child: MascotBubble(
-                    speech: speech,
-                    tailFromBottom: size.height * 0.5,
-                    onReply: _talk.reply,
-                    onClose: _talk.close,
-                    onStop: _talk.stopShowing,
+                  // The count changes with every repetition; only the
+                  // bubble has to follow it.
+                  child: ListenableBuilder(
+                    listenable: controller,
+                    builder:
+                        (context, _) => MascotBubble(
+                          speech: speech,
+                          progress:
+                              exercise == null
+                                  ? null
+                                  : _progressOf(controller, exercise),
+                          progressHint: exercise?.amount,
+                          tailFromBottom: size.height * 0.5,
+                          onReply: _talk.reply,
+                          onClose: _talk.close,
+                          onStop: _talk.stopShowing,
+                        ),
                   ),
                 ),
               ),

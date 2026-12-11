@@ -5,6 +5,7 @@ import 'package:tutoring/core/router/app_router.dart';
 import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_theme.dart';
 import 'package:tutoring/features/auth/presentation/controllers/auth_providers.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_exercise.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_expression.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_framing.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_gesture.dart';
@@ -123,9 +124,17 @@ void main() {
     // selected mood.
     engine.calls.clear();
     final sad = _sliderOf(MascotLabScreen.expressionKey(MascotExpression.sad));
+    await tester.ensureVisible(sad);
+    await tester.pump();
     await tester.tapAt(tester.getCenter(sad));
     await tester.pump();
     expect(engine.calls, ['setExpression sad 0.50']);
+    // Back up to the moods, which the list let go of while scrolled down.
+    await tester.scrollUntilVisible(
+      find.byKey(MascotLabScreen.moodKey(MascotMood.happy)),
+      -200,
+      scrollable: _controlsScrollable,
+    );
     expect(
       tester
           .widget<MascotChoicePill>(
@@ -135,10 +144,66 @@ void main() {
       isFalse,
     );
 
+    await tester.ensureVisible(find.byKey(MascotLabScreen.resetKey));
+    await tester.pump();
     await tester.tap(find.byKey(MascotLabScreen.resetKey));
     await tester.pump();
     expect(engine.calls.last, 'resetFace');
     expect(tester.widget<Slider>(sad).value, 0);
+  });
+
+  testWidgets('an exercise is started, counted and stopped', (tester) async {
+    final engine = FakeMascotEngine();
+    await tester.pumpAtSize(_lab(engine), TestScreenSizes.desktop);
+    final status = find.byKey(MascotLabScreen.exerciseStatusKey);
+    final jacks = find.byKey(
+      MascotLabScreen.exerciseKey(MascotExercise.jumpingJacks),
+    );
+    bool selected(Finder pill) =>
+        tester.widget<MascotChoicePill>(pill).selected;
+
+    for (final exercise in MascotExercise.values) {
+      expect(
+        find.byKey(MascotLabScreen.exerciseKey(exercise)),
+        findsOneWidget,
+        reason: exercise.name,
+      );
+    }
+    expect(tester.widget<Text>(status).data, contains('따라 해 보세요'));
+    expect(find.byKey(MascotLabScreen.exerciseStopKey), findsNothing);
+
+    await tester.tap(jacks);
+    await tester.pump();
+    expect(engine.calls, ['playExercise jumpingJacks']);
+    expect(selected(jacks), isTrue);
+    expect(tester.widget<Text>(status).data, '팔 벌려 뛰기 (10번) · 준비');
+
+    engine.reportExerciseCount(3);
+    await tester.pump();
+    expect(tester.widget<Text>(status).data, '팔 벌려 뛰기 (10번) · 3 / 10');
+
+    // Another exercise takes over.
+    final shrug = find.byKey(MascotLabScreen.exerciseKey(MascotExercise.shrug));
+    await tester.tap(shrug);
+    await tester.pump();
+    expect(engine.calls.last, 'playExercise shrug');
+    expect(selected(jacks), isFalse);
+    expect(selected(shrug), isTrue);
+
+    await tester.tap(find.byKey(MascotLabScreen.exerciseStopKey));
+    await tester.pump();
+    expect(engine.calls.last, 'stopExercise');
+    expect(selected(shrug), isFalse);
+    expect(find.byKey(MascotLabScreen.exerciseStopKey), findsNothing);
+
+    // The character finishes one by itself.
+    await tester.tap(jacks);
+    await tester.pump();
+    engine.reportExerciseDone();
+    await tester.pump();
+    expect(selected(jacks), isFalse);
+    expect(tester.widget<Text>(status).data, contains('따라 해 보세요'));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the fine face controls open on demand and move the face', (

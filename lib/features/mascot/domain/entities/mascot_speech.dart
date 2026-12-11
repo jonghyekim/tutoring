@@ -1,13 +1,17 @@
 /// What pressing a button in the speech bubble means.
 enum MascotReply {
-  /// "할래": the learner takes the stretch.
+  /// "할래" / "같이 운동할래": the learner takes the break, and the mascot
+  /// shows an exercise to follow.
   accept,
 
   /// "괜찮아" / "나중에": not now.
   decline,
 
-  /// "다 했어": the stretch is finished.
+  /// "다 했어": the exercise is finished.
   done,
+
+  /// "다른 거": show another exercise instead of this one.
+  another,
 }
 
 /// One button of the speech bubble.
@@ -37,7 +41,7 @@ enum MascotSpeechKind {
 
 /// What the speech bubble shows.
 ///
-/// Only [message] is required. A stretch guide fills the rest: [title] is
+/// Only [message] is required. An exercise guide fills the rest: [title] is
 /// the name of the move, [message] tells the learner to follow along, and
 /// [note] says what the move is good for and where that claim comes from.
 class MascotSpeech {

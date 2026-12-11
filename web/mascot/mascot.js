@@ -3,12 +3,14 @@
 // 이 파일은 Flutter 앱이 필요할 때만 불러온다
 // (lib/features/mascot/presentation/services/mascot_engine_web.dart).
 // 'three' 라는 이름은 web/index.html 의 importmap 이 vendor/ 폴더로 연결한다.
-// 햄스터의 생김새와 얼굴 조절값은 hamster.js 에 있다.
+// 햄스터의 생김새와 얼굴 조절값은 hamster.js 에, 따라 하기 운동은
+// exercises.js 에 있다.
 //
 // 바깥에서 쓰는 함수는 mountMascot() 하나다. 돌려주는 객체로 표정, 시선,
-// 몸짓을 바꾸고 dispose() 로 정리한다.
+// 몸짓, 운동을 바꾸고 dispose() 로 정리한다.
 
 import * as THREE from 'three';
+import { EXERCISES } from './exercises.js';
 import { EXPRESSIONS, Hamster, MORPH_NAMES } from './hamster.js';
 
 /** 표정 값이 목표를 따라가는 빠르기 (1/초). 클수록 빨리 바뀐다. */
@@ -19,6 +21,8 @@ const LOOK_SPEED = 7;
 const CAMERA_SPEED = 5;
 /** 포인터가 이만큼(초) 멈춰 있으면 다시 정면을 본다. */
 const LOOK_IDLE_SECONDS = 3;
+/** 운동의 준비 자세로 들어가는 시간이자, 끝나고 서 있는 자세로 돌아오는 시간 (초). */
+const EXERCISE_LEAD_SECONDS = 0.5;
 
 /**
  * 기본 자세. 팔은 옆으로 뻗은 상태가 0 이고, 여기서 내려서 앞으로 모은다.
@@ -97,12 +101,14 @@ const GESTURES = {
 class Pose {
   constructor() {
     this.rotations = new Map();
+    this.shifts = new Map();
     this.liftY = 0;
     this.squashAmount = 0;
   }
 
   reset() {
     this.rotations.clear();
+    this.shifts.clear();
     this.liftY = 0;
     this.squashAmount = 0;
     for (const [joint, r] of Object.entries(REST_POSE)) {
@@ -121,6 +127,33 @@ class Pose {
     }
   }
 
+  /**
+   * 관절을 정해진 각도 쪽으로 돌린다. weight 가 1 이면 딱 그 각도가 되고,
+   * 0 이면 그대로 둔다.
+   */
+  aim(joint, x, y, z, weight = 1) {
+    let r = this.rotations.get(joint);
+    if (!r) {
+      r = [0, 0, 0];
+      this.rotations.set(joint, r);
+    }
+    r[0] += (x - r[0]) * weight;
+    r[1] += (y - r[1]) * weight;
+    r[2] += (z - r[2]) * weight;
+  }
+
+  /** 관절의 자리를 원래 자리에서 옮긴다. */
+  shift(joint, x, y, z) {
+    const s = this.shifts.get(joint);
+    if (s) {
+      s[0] += x;
+      s[1] += y;
+      s[2] += z;
+    } else {
+      this.shifts.set(joint, [x, y, z]);
+    }
+  }
+
   lift(y) {
     this.liftY += y;
   }
@@ -128,6 +161,83 @@ class Pose {
   /** + 는 납작하게, - 는 길쭉하게. */
   squash(amount) {
     this.squashAmount += amount;
+  }
+}
+
+/**
+ * 운동(exercises.js)이 몸과 얼굴을 움직일 때 쓰는 손잡이.
+ *
+ * 모든 값은 weight(0~1)만큼만 반영된다. mascot.js 가 운동의 처음과 끝에
+ * weight 를 천천히 바꿔서, 서 있는 자세와 운동 자세가 부드럽게 이어진다.
+ */
+class ExerciseBody {
+  constructor(pose, morphs) {
+    this.pose = pose;
+    this.morphs = morphs;
+    this.weight = 1;
+    this.lookX = 0;
+    this.lookY = 0;
+  }
+
+  /** 새 프레임을 시작한다. 얼굴 값과 시선은 프레임마다 다시 정한다. */
+  begin(weight) {
+    this.weight = weight;
+    this.lookX = 0;
+    this.lookY = 0;
+    this.morphs.fill(0);
+  }
+
+  /** 관절을 지금 자세에서 더 돌린다. */
+  add(joint, x, y, z) {
+    const w = this.weight;
+    this.pose.add(joint, x * w, y * w, z * w);
+  }
+
+  /** 관절을 정해진 각도로 돌린다. */
+  aim(joint, x, y, z) {
+    this.pose.aim(joint, x, y, z, this.weight);
+  }
+
+  /** 관절의 자리를 옮긴다. */
+  shift(joint, x, y, z) {
+    const w = this.weight;
+    this.pose.shift(joint, x * w, y * w, z * w);
+  }
+
+  lift(y) {
+    this.pose.lift(y * this.weight);
+  }
+
+  squash(amount) {
+    this.pose.squash(amount * this.weight);
+  }
+
+  /** 세부 얼굴 조절값(MORPH_NAMES)을 더한다. */
+  morph(name, value) {
+    const index = MORPH_INDEX.get(name);
+    if (index !== undefined) this.morphs[index] += value * this.weight;
+  }
+
+  /** 어디를 볼지. x, y 는 -1~1, 화면 오른쪽 위가 (1, 1). */
+  look(x, y) {
+    this.lookX = x * this.weight;
+    this.lookY = y * this.weight;
+  }
+}
+
+/** 0~1 을 천천히 출발해서 천천히 멈추는 곡선으로 바꾼다. */
+function smoothStep(v) {
+  const t = Math.min(1, Math.max(0, v));
+  return t * t * (3 - 2 * t);
+}
+
+/** Dart 가 넘겨 준 함수를 부른다. 거기서 난 오류가 그리기를 멈추면 안 된다. */
+function notify(callback, ...values) {
+  if (typeof callback !== 'function') return;
+  try {
+    callback(...values);
+  } catch (error) {
+    console.error('[mascot]', error);
   }
 }
 
@@ -209,6 +319,10 @@ class Mascot {
     this.pose = new Pose();
     this.meter = new FrameMeter();
     this.gesture = null;
+    // 하고 있는 운동. 없으면 null. playExercise 참고.
+    this.exercise = null;
+    this._exerciseMorphs = new Float32Array(MORPH_NAMES.length);
+    this._body = new ExerciseBody(this.pose, this._exerciseMorphs);
 
     this.expressionNames = EXPRESSION_NAMES;
     this.morphNames = MORPH_NAMES;
@@ -287,7 +401,10 @@ class Mascot {
   /** 구도(face/bust/full)에 맞는 카메라 위치를 정한다. */
   _frameCamera(immediate) {
     if (!this.hamster) return;
-    const frame = this.hamster.frames[this.framing] ?? this.hamster.frames.bust;
+    // 운동하는 동안에는 운동에 맞는 구도로 본다: 얼굴 운동은 얼굴을 크게,
+    // 나머지는 팔다리가 잘리지 않게 넓게.
+    const framing = this.exercise ? (this.exercise.spec.framing ?? 'wide') : this.framing;
+    const frame = this.hamster.frames[framing] ?? this.hamster.frames.bust;
     const height = frame.top - frame.bottom;
     const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
     const distanceForHeight = height / 2 / Math.tan(halfFov);
@@ -299,7 +416,7 @@ class Mascot {
     const visibleHeight = 2 * distance * Math.tan(halfFov);
     const whole = this.hamster.frames.full;
     let centerY;
-    if (this.framing === 'full') {
+    if (framing === 'full' || framing === 'wide') {
       centerY = frame.bottom + visibleHeight / 2;
       centerY -= Math.max(0, frame.bottom + visibleHeight - whole.top) / 2;
     } else {
@@ -359,9 +476,12 @@ class Mascot {
       this._lookGoal.x = 0;
       this._lookGoal.y = 0;
     }
+    // 운동하는 동안에는 포인터를 따라가지 않고 운동이 정한 곳을 본다.
+    const goalX = this.exercise ? this._body.lookX : this._lookGoal.x;
+    const goalY = this.exercise ? this._body.lookY : this._lookGoal.y;
     const k = approach(LOOK_SPEED, delta);
-    this._look.x += (this._lookGoal.x - this._look.x) * k;
-    this._look.y += (this._lookGoal.y - this._look.y) * k;
+    this._look.x += (goalX - this._look.x) * k;
+    this._look.y += (goalY - this._look.y) * k;
   }
 
   _updateBlink(time) {
@@ -459,6 +579,8 @@ class Mascot {
       }
     }
 
+    if (this.exercise) this._updateExercise(delta);
+
     const joints = hamster.joints;
     // 지난 프레임에 움직인 관절 중 이번에 값이 없는 관절은 원래대로 돌린다.
     if (this._posedJoints) {
@@ -471,8 +593,77 @@ class Mascot {
     }
     this._posedJoints = [...pose.rotations.keys()];
 
+    // 자리를 옮긴 관절도 같다. 이번에 값이 없으면 원래 자리로 돌린다.
+    if (this._shiftedJoints) {
+      for (const name of this._shiftedJoints) {
+        if (!pose.shifts.has(name)) hamster.setShift(name, 0, 0, 0);
+      }
+    }
+    for (const [name, s] of pose.shifts) hamster.setShift(name, s[0], s[1], s[2]);
+    this._shiftedJoints = [...pose.shifts.keys()];
+
     hamster.setBounce(pose.liftY, pose.squashAmount);
     hamster.setEars(this._ear.left, this._ear.right);
+  }
+
+  /**
+   * 하고 있는 운동을 delta 초만큼 진행하고, 이번 프레임의 자세에 더한다.
+   *
+   * 순서: 준비 자세로 들어가기 → reps 번 되풀이 → 서 있는 자세로 돌아오기.
+   * 한 번을 시작할 때마다 onCount(몇 번째) 를, 다 끝나면 onDone() 을 부른다.
+   * stopExercise 로 멈춘 운동은 그 자리에서 서 있는 자세로 돌아오고 아무것도
+   * 부르지 않는다.
+   */
+  _updateExercise(delta) {
+    const run = this.exercise;
+    const spec = run.spec;
+    const lead = EXERCISE_LEAD_SECONDS;
+    const body = this._body;
+
+    if (run.stopping) {
+      run.fade += delta;
+      if (run.fade >= lead) {
+        this._endExercise();
+        return;
+      }
+      body.begin(run.weight * smoothStep(1 - run.fade / lead));
+      spec.apply(run.p, run.rep, body);
+      return;
+    }
+
+    run.elapsed += delta;
+    const t = run.elapsed - lead;
+    const main = spec.reps * spec.seconds;
+    if (t < 0) {
+      run.weight = smoothStep(run.elapsed / lead);
+    } else if (t < main) {
+      run.weight = 1;
+      run.rep = Math.min(spec.reps - 1, Math.floor(t / spec.seconds));
+      run.p = t / spec.seconds - run.rep;
+      if (run.rep + 1 > run.counted) {
+        run.counted = run.rep + 1;
+        notify(run.onCount, run.counted);
+        // onCount 안에서 운동을 멈추거나 바꿨을 수 있다.
+        if (this.exercise !== run || run.stopping) return;
+      }
+    } else if (t < main + lead) {
+      run.weight = smoothStep(1 - (t - main) / lead);
+      run.rep = spec.reps - 1;
+      run.p = 1;
+    } else {
+      this._endExercise();
+      notify(run.onDone);
+      return;
+    }
+    body.begin(run.weight);
+    spec.apply(run.p, run.rep, body);
+  }
+
+  _endExercise() {
+    this.exercise = null;
+    this._body.begin(0);
+    // 운동하는 동안 바꿔 둔 구도를 원래대로.
+    this._frameCamera(false);
   }
 
   /** 표정과 세부 조절값을 부드럽게 목표로 옮기고, 합쳐서 햄스터 얼굴에 쓴다. */
@@ -504,6 +695,12 @@ class Mascot {
       }
       this._morphValues.set(name, value);
       weights[MORPH_INDEX.get(name)] += value;
+    }
+
+    // 운동이 정한 얼굴. 운동의 곡선이 이미 부드러워서 그대로 더한다.
+    if (this.exercise) {
+      const extra = this._exerciseMorphs;
+      for (let i = 0; i < weights.length; i += 1) weights[i] += extra[i];
     }
 
     weights[EYE_BLINK_LEFT] = Math.max(weights[EYE_BLINK_LEFT], this._blink);
@@ -555,11 +752,52 @@ class Mascot {
     this._pointerMovedAt = -Infinity;
   }
 
+  /**
+   * 몸짓을 한 번 한다. 운동하는 동안에는 하지 않는다. 멈춘 운동이 서 있는
+   * 자세로 돌아오는 동안에는 해도 된다.
+   */
   playGesture(name) {
     const spec = GESTURES[name];
-    if (!spec) return false;
+    if (!spec || (this.exercise && !this.exercise.stopping)) return false;
     this.gesture = { spec, elapsed: 0 };
     return true;
+  }
+
+  /**
+   * 따라 하기 운동을 처음부터 보여 준다. 하던 운동이나 몸짓은 그만둔다.
+   *
+   * onCount(n): n 번째를 시작할 때 (1 부터). onDone(): 마지막까지 다 하고
+   * 서 있는 자세로 돌아왔을 때. 도중에 stopExercise 나 다른 playExercise 가
+   * 불리면 그 뒤로는 둘 다 부르지 않는다.
+   */
+  playExercise(name, onCount, onDone) {
+    const spec = EXERCISES[name];
+    if (!spec) return false;
+    this.gesture = null;
+    this.exercise = {
+      name,
+      spec,
+      elapsed: 0,
+      counted: 0,
+      rep: 0,
+      p: 0,
+      weight: 0,
+      stopping: false,
+      fade: 0,
+      onCount,
+      onDone,
+    };
+    this._body.begin(0);
+    this._frameCamera(false);
+    return true;
+  }
+
+  /** 하던 운동을 멈추고 서 있는 자세로 돌아온다. */
+  stopExercise() {
+    const run = this.exercise;
+    if (!run || run.stopping) return;
+    run.stopping = true;
+    run.fade = 0;
   }
 
   setFraming(framing) {
@@ -636,12 +874,15 @@ export async function mountMascot(container, options) {
     expressionNames: () => [...mascot.expressionNames],
     morphNames: () => [...mascot.morphNames],
     gestureNames: () => Object.keys(GESTURES),
+    exerciseNames: () => Object.keys(EXERCISES),
     setExpression: (name, value) => mascot.setExpression(name, value),
     setMorph: (name, value) => mascot.setMorph(name, value),
     resetFace: () => mascot.resetFace(),
     setLook: (x, y) => mascot.setLook(x, y),
     releaseLook: () => mascot.releaseLook(),
     playGesture: (name) => mascot.playGesture(name),
+    playExercise: (name, onCount, onDone) => mascot.playExercise(name, onCount, onDone),
+    stopExercise: () => mascot.stopExercise(),
     setFraming: (framing) => mascot.setFraming(framing),
     setMaxFps: (fps) => mascot.setMaxFps(fps),
     setIdle: (enabled) => mascot.setIdle(enabled),

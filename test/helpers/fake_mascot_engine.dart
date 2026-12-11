@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_exercise.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_framing.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_gesture.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_stats.dart';
@@ -36,6 +37,18 @@ const sampleMascotCapabilities = MascotCapabilities(
     'mouthPucker',
   ],
   gestures: ['nod', 'shake', 'wave', 'cheer'],
+  exercises: [
+    'jumpingJacks',
+    'bigStretch',
+    'neckTilt',
+    'headTurn',
+    'shrug',
+    'armCircles',
+    'sideBend',
+    'twist',
+    'eyeSqueeze',
+    'cheekPuff',
+  ],
 );
 
 const sampleMascotStats = MascotStats(
@@ -56,6 +69,7 @@ class FakeMascotEngine implements MascotEngine {
     this.isSupported = true,
     this.capabilities = sampleMascotCapabilities,
     this.failLoading = false,
+    this.loading,
     this.stats = sampleMascotStats,
     this.framing,
   });
@@ -66,6 +80,9 @@ class FakeMascotEngine implements MascotEngine {
   final bool isSupported;
   final MascotCapabilities capabilities;
   final bool failLoading;
+
+  /// The character stays loading until this completes; null loads at once.
+  final Future<void>? loading;
   final MascotStats? stats;
 
   /// The framing the character was created with, when a test passes it on.
@@ -73,9 +90,12 @@ class FakeMascotEngine implements MascotEngine {
 
   final calls = <String>[];
   bool disposed = false;
+  void Function(int count)? _onExerciseCount;
+  void Function()? _onExerciseDone;
 
   @override
   Future<MascotCapabilities> get ready async {
+    if (loading != null) await loading;
     if (failLoading) throw const MascotLoadException('test failure');
     return capabilities;
   }
@@ -106,6 +126,35 @@ class FakeMascotEngine implements MascotEngine {
       calls.add('playGesture ${gesture.key}');
 
   @override
+  void playExercise(
+    MascotExercise exercise, {
+    void Function(int count)? onCount,
+    void Function()? onDone,
+  }) {
+    calls.add('playExercise ${exercise.key}');
+    _onExerciseCount = onCount;
+    _onExerciseDone = onDone;
+  }
+
+  @override
+  void stopExercise() {
+    calls.add('stopExercise');
+    _onExerciseCount = null;
+    _onExerciseDone = null;
+  }
+
+  /// The character begins repetition [count] of the exercise it shows.
+  void reportExerciseCount(int count) => _onExerciseCount?.call(count);
+
+  /// The character has done every repetition and stands again.
+  void reportExerciseDone() {
+    final done = _onExerciseDone;
+    _onExerciseCount = null;
+    _onExerciseDone = null;
+    done?.call();
+  }
+
+  @override
   void setFraming(MascotFraming framing) =>
       calls.add('setFraming ${framing.key}');
 
@@ -127,13 +176,15 @@ class FakeMascotEngine implements MascotEngine {
 ///
 /// The mascot makes no remarks unless [chatty] is true, so that a test of
 /// something else is not met by a welcome; in the app they are on. With
-/// them on it always says the first line it may, unless [roll] picks.
-/// [chatty] is not used when [prefs] is given.
+/// them on it always says the first line it may, unless [roll] picks; the
+/// same goes for the exercise it shows. [chatty] is not used when [prefs]
+/// is given. The characters stay loading until [loading] completes.
 List<Override> fakeMascotOverrides({
   List<FakeMascotEngine>? engines,
   MascotPrefs? prefs,
   DateTime Function()? clock,
   bool failLoading = false,
+  Future<void>? loading,
   bool chatty = false,
   int Function(int count)? roll,
 }) => [
@@ -141,7 +192,11 @@ List<Override> fakeMascotOverrides({
   mascotEngineFactoryProvider.overrideWithValue(({
     MascotFraming framing = MascotFraming.bust,
   }) {
-    final engine = FakeMascotEngine(framing: framing, failLoading: failLoading);
+    final engine = FakeMascotEngine(
+      framing: framing,
+      failLoading: failLoading,
+      loading: loading,
+    );
     engines?.add(engine);
     return engine;
   }),

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_exercise.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_expression.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_framing.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_gesture.dart';
@@ -24,6 +25,7 @@ void main() {
     expect(notified, 1);
     expect(controller.expressions, MascotExpression.values);
     expect(controller.gestures, MascotGesture.values);
+    expect(controller.exercises, MascotExercise.values);
     expect(controller.morphs, sampleMascotCapabilities.morphs);
   });
 
@@ -111,6 +113,86 @@ void main() {
     expect(controller.maxFps, 30);
   });
 
+  test(
+    'an exercise is counted and ends when the character has done it',
+    () async {
+      final engine = FakeMascotEngine();
+      final controller = MascotController(engine);
+      addTearDown(controller.dispose);
+      await controller.start();
+      expect(controller.exercise, isNull);
+
+      var notified = 0;
+      controller.addListener(() => notified++);
+      controller.startExercise(MascotExercise.jumpingJacks);
+      expect(engine.calls, ['playExercise jumpingJacks']);
+      expect(controller.exercise, MascotExercise.jumpingJacks);
+      expect(controller.exerciseCount, 0);
+      expect(notified, 1);
+
+      engine.reportExerciseCount(1);
+      engine.reportExerciseCount(2);
+      expect(controller.exerciseCount, 2);
+      expect(notified, 3);
+
+      expect(controller.finishedExercise, isNull);
+      engine.reportExerciseDone();
+      expect(controller.exercise, isNull);
+      expect(controller.finishedExercise, MascotExercise.jumpingJacks);
+      expect(controller.exerciseCount, 0);
+      expect(notified, 4);
+
+      // A new one, or a stop, forgets the finished one.
+      controller.startExercise(MascotExercise.shrug);
+      expect(controller.finishedExercise, isNull);
+      engine.reportExerciseDone();
+      expect(controller.finishedExercise, MascotExercise.shrug);
+      engine.calls.clear();
+      controller.stopExercise();
+      expect(controller.finishedExercise, isNull);
+      // The character already stands: nothing to tell it.
+      expect(engine.calls, isEmpty);
+    },
+  );
+
+  test('a stopped exercise is over at once', () async {
+    final engine = FakeMascotEngine();
+    final controller = MascotController(engine);
+    addTearDown(controller.dispose);
+    await controller.start();
+
+    // Nothing to stop yet.
+    controller.stopExercise();
+    expect(engine.calls, isEmpty);
+
+    controller.startExercise(MascotExercise.shrug);
+    engine.reportExerciseCount(3);
+    controller.stopExercise();
+    expect(engine.calls, ['playExercise shrug', 'stopExercise']);
+    expect(controller.exercise, isNull);
+    expect(controller.exerciseCount, 0);
+  });
+
+  test('what an earlier exercise still reports is ignored', () async {
+    final controller = MascotController(_LateEngine());
+    addTearDown(controller.dispose);
+    await controller.start();
+    final engine = controller.engine as _LateEngine;
+
+    controller.startExercise(MascotExercise.twist);
+    controller.startExercise(MascotExercise.neckTilt);
+    expect(controller.exercise, MascotExercise.neckTilt);
+
+    // The first exercise reports after the second one has started.
+    engine.counts.first(3);
+    engine.dones.first();
+    expect(controller.exercise, MascotExercise.neckTilt);
+    expect(controller.exerciseCount, 0);
+
+    engine.counts.last(1);
+    expect(controller.exerciseCount, 1);
+  });
+
   test('stats arrive when asked for', () async {
     final controller = MascotController(FakeMascotEngine());
     addTearDown(controller.dispose);
@@ -150,4 +232,21 @@ void main() {
     MascotController(engine).dispose();
     expect(engine.disposed, isTrue);
   });
+}
+
+/// Keeps what every exercise was given to report with, so a test can let an
+/// earlier one report late.
+class _LateEngine extends FakeMascotEngine {
+  final counts = <void Function(int count)>[];
+  final dones = <void Function()>[];
+
+  @override
+  void playExercise(
+    MascotExercise exercise, {
+    void Function(int count)? onCount,
+    void Function()? onDone,
+  }) {
+    counts.add(onCount!);
+    dones.add(onDone!);
+  }
 }

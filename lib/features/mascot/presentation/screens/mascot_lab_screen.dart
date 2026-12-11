@@ -8,6 +8,7 @@ import 'package:tutoring/core/router/app_routes.dart';
 import 'package:tutoring/core/theme/app_colors.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
 import 'package:tutoring/core/widgets/app_responsive_scaffold.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_exercise.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_expression.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_framing.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_gesture.dart';
@@ -20,7 +21,7 @@ import 'package:tutoring/features/mascot/presentation/widgets/mascot_choice_pill
 import 'package:tutoring/features/mascot/presentation/widgets/mascot_view.dart';
 
 /// 캐릭터 실험실: the character next to every control it has, to try its
-/// faces and gestures and to see how heavy it is to draw.
+/// faces, gestures and exercises and to see how heavy it is to draw.
 ///
 /// The character stays in view while the controls scroll: on top on phone
 /// and tablet, on the left on desktop.
@@ -31,6 +32,8 @@ class MascotLabScreen extends ConsumerStatefulWidget {
   static const resetKey = Key('mascot-lab-reset');
   static const morphsKey = Key('mascot-lab-morphs');
   static const statsKey = Key('mascot-lab-stats');
+  static const exerciseStatusKey = Key('mascot-lab-exercise-status');
+  static const exerciseStopKey = Key('mascot-lab-exercise-stop');
 
   static Key moodKey(MascotMood mood) => Key('mascot-lab-mood-${mood.name}');
   static Key framingKey(MascotFraming framing) =>
@@ -38,6 +41,8 @@ class MascotLabScreen extends ConsumerStatefulWidget {
   static Key fpsKey(int fps) => Key('mascot-lab-fps-$fps');
   static Key gestureKey(MascotGesture gesture) =>
       Key('mascot-lab-gesture-${gesture.name}');
+  static Key exerciseKey(MascotExercise exercise) =>
+      Key('mascot-lab-exercise-${exercise.name}');
   static Key expressionKey(MascotExpression expression) =>
       Key('mascot-lab-expression-${expression.name}');
   static Key morphKey(String name) => Key('mascot-lab-morph-$name');
@@ -230,6 +235,48 @@ class _Controls extends StatelessWidget {
               ),
             ),
             _Section(
+              title: '따라 하기 운동',
+              trailing:
+                  controller.exercise == null
+                      ? null
+                      : TextButton(
+                        key: MascotLabScreen.exerciseStopKey,
+                        onPressed: controller.stopExercise,
+                        child: const Text('멈추기'),
+                      ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    _exerciseStatus(controller),
+                    key: MascotLabScreen.exerciseStatusKey,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 13,
+                      height: 1.5,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    children: [
+                      for (final exercise in MascotExercise.values)
+                        MascotChoicePill(
+                          key: MascotLabScreen.exerciseKey(exercise),
+                          label: exercise.label,
+                          selected: controller.exercise == exercise,
+                          onTap:
+                              ready && controller.exercises.contains(exercise)
+                                  ? () => controller.startExercise(exercise)
+                                  : null,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            _Section(
               title: '보이는 범위',
               child: Wrap(
                 spacing: AppSpacing.xs,
@@ -323,6 +370,18 @@ class _Controls extends StatelessWidget {
       },
     );
   }
+}
+
+/// What the exercise section says above its buttons: how to use it, or
+/// the exercise being shown and how far the character has got.
+String _exerciseStatus(MascotController controller) {
+  final exercise = controller.exercise;
+  if (exercise == null) {
+    return '동작을 누르면 햄스터가 보여 줘요. 같이 따라 해 보세요.';
+  }
+  final count = controller.exerciseCount;
+  final progress = count == 0 ? '준비' : '$count / ${exercise.reps}';
+  return '${exercise.label} (${exercise.amount}) · $progress';
 }
 
 const _sectionTitleStyle = TextStyle(

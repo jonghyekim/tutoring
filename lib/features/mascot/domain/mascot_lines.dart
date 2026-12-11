@@ -1,3 +1,4 @@
+import 'package:tutoring/features/mascot/domain/entities/mascot_exercise.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_moment.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_speech.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_trigger.dart';
@@ -8,19 +9,23 @@ import 'package:tutoring/features/mascot/domain/entities/mascot_trigger.dart';
 /// ([MascotSpeech.id]); a line's voice file is stored under it. Give a new
 /// line a new id and never reuse an old one.
 ///
-/// No line here says what something is good for. A line that does needs a
-/// checked source and puts it in [MascotSpeech.note].
+/// No message says what something is good for. Only an exercise guide whose
+/// claim has a checked source says so, in [MascotSpeech.note] together with
+/// that source; see [MascotLines.exerciseNote].
 ///
 /// A remark has to fit the phone's bubble in two lines: about 15 letters a
-/// line, spaces included. `test/mascot_lines_test.dart` checks all of them.
+/// line, spaces included. What to do in an exercise guide has to fit one
+/// line of the narrower bubble beside the bigger mascot: at most 11 letters,
+/// spaces and marks not counted. `test/mascot_lines_test.dart` checks both.
 abstract final class MascotLines {
   static const acceptLabel = '할래';
   static const declineLabel = '괜찮아';
   static const laterLabel = '나중에';
   static const doneLabel = '다 했어';
-  static const stretchNowLabel = '지금 스트레칭 할래';
+  static const anotherLabel = '다른 거';
+  static const exerciseNowLabel = '같이 운동할래';
 
-  /// The mascot suggests a stretch because of [trigger]. [usedMinutes] is
+  /// The mascot suggests a break because of [trigger]. [usedMinutes] is
   /// how long the learner has been at it, for [MascotTrigger.longUse]; that
   /// line is the only one whose wording changes.
   static MascotSpeech invitation(
@@ -75,26 +80,79 @@ abstract final class MascotLines {
     actions: [
       MascotSpeechAction(
         reply: MascotReply.accept,
-        label: stretchNowLabel,
+        label: exerciseNowLabel,
         primary: true,
       ),
     ],
   );
 
-  /// The learner takes the stretch. Step 4 replaces this with the guide.
-  static const stretching = MascotSpeech(
-    id: 'stretching',
-    message: '좋아! 일어나서 기지개 한 번 쭉 켜고 와. 기다릴게!',
-    actions: [
-      MascotSpeechAction(
-        reply: MascotReply.done,
-        label: doneLabel,
-        primary: true,
-      ),
-    ],
-  );
+  /// The learner takes the break: the mascot shows [exercise] and asks to
+  /// be followed. The first line is the same for every exercise, the second
+  /// says what to do. The bubble adds how far the mascot has got.
+  static MascotSpeech exercise(MascotExercise exercise) {
+    final (id, how) = switch (exercise) {
+      MascotExercise.jumpingJacks => ('jumping_jacks', '폴짝폴짝, 잠 깨자!'),
+      MascotExercise.bigStretch => ('big_stretch', '두 팔을 쭉 뻗고 버텨!'),
+      MascotExercise.neckTilt => ('neck_tilt', '고개를 어깨 쪽으로 천천히.'),
+      MascotExercise.headTurn => ('head_turn', '고개를 옆으로 천천히 돌려.'),
+      MascotExercise.shrug => ('shrug', '어깨를 귀까지 올렸다가 툭!'),
+      MascotExercise.armCircles => ('arm_circles', '두 팔로 동그라미를 그려.'),
+      MascotExercise.sideBend => ('side_bend', '한 팔을 들고 옆으로 기울여.'),
+      MascotExercise.twist => ('twist', '몸통을 좌우로 천천히 돌려.'),
+      MascotExercise.eyeSqueeze => ('eye_squeeze', '눈을 꼭 감았다가 크게 떠.'),
+      MascotExercise.cheekPuff => ('cheek_puff', '볼에 바람을 빵빵하게 넣어.'),
+    };
+    return MascotSpeech(
+      id: 'exercise.$id',
+      title: exercise.label,
+      message: '$followMe\n$how',
+      note: exerciseNote(exercise),
+      actions: const [
+        MascotSpeechAction(
+          reply: MascotReply.done,
+          label: doneLabel,
+          primary: true,
+        ),
+        MascotSpeechAction(reply: MascotReply.another, label: anotherLabel),
+      ],
+    );
+  }
 
-  /// The stretch is done.
+  /// How every exercise guide begins.
+  static const followMe = '날 따라 해 봐!';
+
+  /// The small print of an exercise guide: what a study or a clinic says,
+  /// with its source. Null for a move without a source that was read.
+  ///
+  /// Each note says what the source found and for whom, not that this one
+  /// move does the same. Sources, read on 2026-12-10:
+  ///
+  /// - [MascotExercise.jumpingJacks]: McMaster University news, 2018-04-17,
+  ///   "Sweat so you don't forget" (study by Fenesi and Heisz, Journal of
+  ///   Applied Research in Memory and Cognition). First-year students who
+  ///   did brief calisthenic exercises in the breaks of a 50-minute online
+  ///   lecture paid more attention and understood more than those who
+  ///   played a video game or took no break. The page names no exercise.
+  ///   https://news.mcmaster.ca/sweat-so-you-dont-forget/
+  /// - [MascotExercise.neckTilt]: Tunwattanapong, Kongkasuwan and
+  ///   Kuptniratsaikul, Clinical Rehabilitation 2016;30(1):64-72,
+  ///   doi:10.1177/0269215515575747. 96 office workers who had neck pain
+  ///   for three months or longer; those who stretched neck and shoulders
+  ///   twice a day, five days a week for four weeks had less pain than those
+  ///   who only got a leaflet. The abstract names no single stretch.
+  /// - [MascotExercise.eyeSqueeze]: Cleveland Clinic, "Computer Vision
+  ///   Syndrome", last updated 2025-12-19. People blink about a third less
+  ///   at a screen, which dries the eyes; blinking moistens them.
+  ///   https://my.clevelandclinic.org/health/diseases/24802-computer-vision-syndrome
+  static String? exerciseNote(MascotExercise exercise) => switch (exercise) {
+    MascotExercise.jumpingJacks => '강의 중 잠깐 운동한 대학생이 더 잘 집중했대. (맥마스터대, 2018)',
+    MascotExercise.neckTilt =>
+      '목 아픈 사무직이 4주간 목·어깨를 늘리니 덜 아팠대. (Clin Rehabil, 2016)',
+    MascotExercise.eyeSqueeze => '화면을 보면 눈을 덜 깜빡여서 눈이 마른대. (클리블랜드 클리닉)',
+    _ => null,
+  };
+
+  /// The exercise is done.
   static const praise = MascotSpeech(id: 'praise', message: '잘했어!');
 
   // Remarks: short lines in passing. The mascot picks one of a list and
@@ -250,7 +308,8 @@ abstract final class MascotLines {
     for (final trigger in MascotTrigger.values)
       invitation(trigger, usedMinutes: 25),
     greeting,
-    stretching,
+    for (final exercise in MascotExercise.values)
+      MascotLines.exercise(exercise),
     praise,
     for (final list in remarkLists) ...list,
   ];

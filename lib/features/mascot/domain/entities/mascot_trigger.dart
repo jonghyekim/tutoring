@@ -15,12 +15,16 @@ enum MascotReaction {
   /// Starts talking: waves.
   greet,
 
-  /// The learner takes the stretch: cheers.
+  /// Something to look forward to (a quiz is started): cheers.
   cheer,
 
   /// "Not now" or the bubble was closed: nods.
   nod,
 
-  /// The stretch is done: waves goodbye.
+  /// The exercise is done: waves goodbye.
   praise,
+
+  /// Shows an exercise for the learner to follow. The exercise is the
+  /// movement; no gesture is played.
+  follow,
 }

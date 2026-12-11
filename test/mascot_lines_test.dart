@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tutoring/core/theme/app_theme.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_exercise.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_moment.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_speech.dart';
 import 'package:tutoring/features/mascot/domain/mascot_lines.dart';
@@ -48,24 +49,35 @@ void main() {
   test('the ids that voice files are stored under have not changed', () {
     // Changing or reusing one of these orphans a recorded voice. Add new
     // ids at will; do not edit this list to make the test pass.
-    expect({for (final line in MascotLines.all) line.id}, {
-      'invite.quiz', 'invite.review', 'invite.long_use', //
-      'greeting', 'stretching', 'praise',
-      'welcome.1', 'welcome.2', 'welcome.3',
-      'welcome_tutor.1', 'welcome_tutor.2',
-      'welcome_night.1', 'welcome_night.2',
-      'home_return.1', 'home_return.2', 'home_return.3',
-      'due_today.1', 'due_today.2', 'due_tomorrow.1', 'due_tomorrow.2',
-      'idle.1', 'idle.2', 'idle.3', 'idle.4', 'idle.5',
-      'quiz_start.1', 'quiz_start.2', 'quiz_start.3',
-      'due_quiz_later.1', 'due_quiz_later.2',
-      'due_quiz_today.1', 'due_quiz_today.2',
-      'due_quiz_overdue.1', 'due_quiz_overdue.2',
-      'review_start.1', 'review_start.2', 'review_start.3',
-      'quiz_done.1', 'quiz_done.2', 'review_done.1', 'review_done.2',
-      'note_open.1', 'note_open.2', 'note_open.3',
-      'video_open.1', 'video_open.2',
-    });
+    //
+    // 'stretching' ("기지개 한 번 쭉 켜고 와") was taken out on 2026-12-10,
+    // before any voice was recorded: the exercise guides replaced that
+    // line. Do not use the id again.
+    expect(
+      {for (final line in MascotLines.all) line.id},
+      {
+        'invite.quiz', 'invite.review', 'invite.long_use', //
+        'greeting', 'praise',
+        'exercise.jumping_jacks', 'exercise.big_stretch',
+        'exercise.neck_tilt', 'exercise.head_turn', 'exercise.shrug',
+        'exercise.arm_circles', 'exercise.side_bend', 'exercise.twist',
+        'exercise.eye_squeeze', 'exercise.cheek_puff',
+        'welcome.1', 'welcome.2', 'welcome.3',
+        'welcome_tutor.1', 'welcome_tutor.2',
+        'welcome_night.1', 'welcome_night.2',
+        'home_return.1', 'home_return.2', 'home_return.3',
+        'due_today.1', 'due_today.2', 'due_tomorrow.1', 'due_tomorrow.2',
+        'idle.1', 'idle.2', 'idle.3', 'idle.4', 'idle.5',
+        'quiz_start.1', 'quiz_start.2', 'quiz_start.3',
+        'due_quiz_later.1', 'due_quiz_later.2',
+        'due_quiz_today.1', 'due_quiz_today.2',
+        'due_quiz_overdue.1', 'due_quiz_overdue.2',
+        'review_start.1', 'review_start.2', 'review_start.3',
+        'quiz_done.1', 'quiz_done.2', 'review_done.1', 'review_done.2',
+        'note_open.1', 'note_open.2', 'note_open.3',
+        'video_open.1', 'video_open.2',
+      },
+    );
   });
 
   test('remarks are remarks, suggestions are not', () {
@@ -76,6 +88,32 @@ void main() {
     }
     expect(MascotLines.greeting.isRemark, isFalse);
     expect(MascotLines.praise.isRemark, isFalse);
+  });
+
+  test('every exercise has a guide: its name, what to do, two buttons', () {
+    final guides = [
+      for (final exercise in MascotExercise.values)
+        MascotLines.exercise(exercise),
+    ];
+    expect({for (final guide in guides) guide.message}, hasLength(10));
+    for (final exercise in MascotExercise.values) {
+      final guide = MascotLines.exercise(exercise);
+      expect(guide.isRemark, isFalse, reason: exercise.name);
+      expect(guide.title, exercise.label);
+      final lines = guide.message.split('\n');
+      expect(lines, hasLength(2), reason: exercise.name);
+      expect(lines.first, MascotLines.followMe);
+      expect(lines.last.length, lessThanOrEqualTo(16), reason: lines.last);
+      // One line beside the bigger mascot on a phone (seen in a browser:
+      // 12 letters leave one syllable on a line of its own).
+      final letters = RegExp(r'[가-힣A-Za-z0-9]').allMatches(lines.last);
+      expect(letters.length, lessThanOrEqualTo(11), reason: lines.last);
+      expect(guide.actions.map((action) => action.reply), [
+        MascotReply.done,
+        MascotReply.another,
+      ]);
+      expect(guide.offersStop, isFalse);
+    }
   });
 
   test('every moment has at least two lines to choose from, all listed', () {
@@ -112,13 +150,66 @@ void main() {
     expect(start(MascotDue.overdue), MascotLines.dueQuizOverdue);
   });
 
-  test('no line says what something is good for', () {
-    // Such a claim needs a checked source first (and goes in the note).
+  test('only a move with a checked source says what it is good for', () {
+    // Such a claim needs a source that was read first, and goes in the note
+    // together with that source. Add an id here only with its source in
+    // MascotLines.exerciseNote.
+    const sourced = {
+      'exercise.jumping_jacks',
+      'exercise.neck_tilt',
+      'exercise.eye_squeeze',
+    };
     for (final line in MascotLines.all) {
       for (final claim in ['좋대', '효과', '도움이 ', '예방', '풀린대']) {
         expect(line.message.contains(claim), isFalse, reason: line.id);
       }
-      expect(line.note, isNull, reason: line.id);
+      final note = line.note;
+      if (!sourced.contains(line.id)) {
+        expect(note, isNull, reason: line.id);
+        continue;
+      }
+      // The note ends with where the claim comes from.
+      expect(note, matches(RegExp(r'\. \([^()]+\)$')), reason: line.id);
+    }
+  });
+
+  testWidgets('every exercise guide fits beside the bigger mascot on a phone', (
+    tester,
+  ) async {
+    tester.setScreenSize(TestScreenSizes.phone);
+    final room =
+        TestScreenSizes.phone.width -
+        MascotCorner.margin * 2 -
+        MascotCorner.exerciseSizeFor(ScreenType.mobile).width;
+    for (final exercise in MascotExercise.values) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: room),
+                child: MascotBubble(
+                  speech: MascotLines.exercise(exercise),
+                  // The longest the count gets.
+                  progress:
+                      '${exercise.reps} / ${exercise.reps} '
+                      '${MascotCorner.finishedLabel}',
+                  progressHint: exercise.amount,
+                  onReply: (_) {},
+                  onClose: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull, reason: exercise.name);
+      final bubble = tester.getRect(find.byType(MascotBubble));
+      expect(bubble.width, lessThanOrEqualTo(room + 0.01));
+      // It leaves the top bar and some of the page in view.
+      expect(bubble.height, lessThan(360), reason: exercise.name);
     }
   });
 

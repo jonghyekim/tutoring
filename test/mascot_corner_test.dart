@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tutoring/core/theme/app_theme.dart';
 import 'package:tutoring/core/theme/app_tokens.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_exercise.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_framing.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_speech.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_trigger.dart';
@@ -60,6 +63,7 @@ Widget _app({
   MascotPrefs? prefs,
   bool supported = true,
   bool failLoading = false,
+  Future<void>? loading,
   Widget home = const _Screen(),
 }) => ProviderScope(
   overrides: [
@@ -67,6 +71,7 @@ Widget _app({
       engines: engines,
       prefs: prefs,
       failLoading: failLoading,
+      loading: loading,
     ),
     if (!supported) mascotSupportedProvider.overrideWithValue(false),
   ],
@@ -91,10 +96,7 @@ void main() {
       expect(rect.width, moreOrLessEquals(expected.width));
       expect(rect.height, moreOrLessEquals(expected.height));
       expect(rect.left, moreOrLessEquals(MascotCorner.margin));
-      expect(
-        rect.bottom,
-        moreOrLessEquals(size.height - MascotCorner.margin),
-      );
+      expect(rect.bottom, moreOrLessEquals(size.height - MascotCorner.margin));
       expect(find.byKey(FakeMascotEngine.viewKey), findsOneWidget);
       expect(_bubble, findsNothing);
     },
@@ -162,7 +164,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(MascotLines.greeting.message), findsOneWidget);
-    expect(find.text(MascotLines.stretchNowLabel), findsOneWidget);
+    expect(find.text(MascotLines.exerciseNowLabel), findsOneWidget);
     expect(find.text('그만 보기'), findsNothing);
     expect(engine.calls, [
       'setMaxFps ${MascotCorner.livelyFps}',
@@ -193,9 +195,7 @@ void main() {
     expect(engine.calls, ['resetFace', 'playGesture nod']);
 
     engine.calls.clear();
-    await tester.pump(
-      MascotCorner.calmDelay - const Duration(milliseconds: 1),
-    );
+    await tester.pump(MascotCorner.calmDelay - const Duration(milliseconds: 1));
     expect(engine.calls, isEmpty);
     await tester.pump(const Duration(milliseconds: 1));
     expect(engine.calls, ['setMaxFps ${MascotCorner.idleFps}']);
@@ -203,7 +203,7 @@ void main() {
 
   for (final size in TestScreenSizes.all) {
     testWidgets(
-      'talks through a stretch after a quiz at ${size.width.toInt()}',
+      'talks through an exercise after a quiz at ${size.width.toInt()}',
       (tester) async {
         final engines = <FakeMascotEngine>[];
         await tester.pumpAtSize(_app(engines: engines), size);
@@ -230,18 +230,82 @@ void main() {
         expect(bubble.width, lessThanOrEqualTo(MascotBubble.maxWidth));
         expect(tester.takeException(), isNull);
 
+        // 할래: the mascot grows and shows the first exercise, with a plain
+        // face and no gesture on top.
+        final type = size.width < 600 ? ScreenType.mobile : ScreenType.tablet;
+        expect(tester.getSize(_hamster), MascotCorner.sizeFor(type));
+        engine.calls.clear();
         await tester.tap(find.byKey(MascotBubble.replyKey(MascotReply.accept)));
         await tester.pumpAndSettle();
-        expect(find.text(MascotLines.stretching.message), findsOneWidget);
+        expect(engine.calls, ['playExercise jumpingJacks', 'resetFace']);
+        expect(tester.getSize(_hamster), MascotCorner.exerciseSizeFor(type));
+        expect(find.text('팔 벌려 뛰기'), findsOneWidget);
+        expect(find.textContaining(MascotLines.followMe), findsOneWidget);
         expect(find.text(MascotLines.doneLabel), findsOneWidget);
-        expect(engine.calls.last, 'playGesture cheer');
+        expect(find.text(MascotLines.anotherLabel), findsOneWidget);
+        expect(find.text('10번'), findsOneWidget);
+        expect(find.text('그만 보기'), findsNothing);
+
+        // The bigger mascot and its bubble still stand side by side on the
+        // screen.
+        final bigHamster = tester.getRect(_hamster);
+        final guide = tester.getRect(_bubble);
+        expect(bigHamster.left, moreOrLessEquals(hamster.left));
+        expect(bigHamster.bottom, moreOrLessEquals(hamster.bottom));
+        expect(guide.left, moreOrLessEquals(bigHamster.right));
+        expect(guide.bottom, moreOrLessEquals(bigHamster.bottom));
+        expect(
+          guide.right,
+          lessThanOrEqualTo(size.width - MascotCorner.margin + 0.01),
+        );
+        expect(guide.top, greaterThan(0));
         expect(tester.takeException(), isNull);
 
+        // The bubble counts along with the character.
+        String progress() =>
+            tester.widget<Text>(find.byKey(MascotBubble.progressKey)).data!;
+        expect(progress(), MascotCorner.readyLabel);
+        engine.reportExerciseCount(1);
+        await tester.pump();
+        expect(progress(), '1 / 10');
+        engine.reportExerciseCount(7);
+        await tester.pump();
+        expect(progress(), '7 / 10');
+
+        // 다른 거: the next exercise, counted from the start.
+        engine.calls.clear();
+        await tester.tap(
+          find.byKey(MascotBubble.replyKey(MascotReply.another)),
+        );
+        await tester.pumpAndSettle();
+        expect(engine.calls, ['playExercise bigStretch']);
+        expect(find.text('기지개'), findsOneWidget);
+        expect(find.text('팔 벌려 뛰기'), findsNothing);
+        expect(find.text('5초씩 2번'), findsOneWidget);
+        expect(progress(), MascotCorner.readyLabel);
+        expect(tester.getSize(_hamster), MascotCorner.exerciseSizeFor(type));
+
+        // The character finishes: it waits with the count at its end.
+        engine.reportExerciseCount(2);
+        engine.reportExerciseDone();
+        await tester.pump();
+        expect(progress(), '2 / 2 ${MascotCorner.finishedLabel}');
+        expect(find.text(MascotLines.doneLabel), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        // 다 했어: praise with a wave, at its usual size again.
+        engine.calls.clear();
         await tester.tap(find.byKey(MascotBubble.replyKey(MascotReply.done)));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pump(const Duration(milliseconds: 300));
         expect(find.text(MascotLines.praise.message), findsOneWidget);
-        expect(engine.calls.last, 'playGesture wave');
+        expect(find.byKey(MascotBubble.progressKey), findsNothing);
+        expect(engine.calls, [
+          'resetFace',
+          'setExpression happy 1.00',
+          'playGesture wave',
+        ]);
+        expect(tester.getSize(_hamster), MascotCorner.sizeFor(type));
 
         await tester.pump(MascotTalkController.praiseTime);
         expect(_bubble, findsNothing);
@@ -254,6 +318,120 @@ void main() {
       },
     );
   }
+
+  testWidgets('다 했어 in the middle of an exercise stops the character', (
+    tester,
+  ) async {
+    final engines = <FakeMascotEngine>[];
+    await tester.pumpAtSize(_app(engines: engines), TestScreenSizes.tablet);
+    final engine = engines.single;
+    await tester.tap(_hamster);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(MascotBubble.replyKey(MascotReply.accept)));
+    await tester.pumpAndSettle();
+    engine
+      ..reportExerciseCount(4)
+      ..calls.clear();
+
+    await tester.tap(find.byKey(MascotBubble.replyKey(MascotReply.done)));
+    await tester.pump();
+    // It stands again first, then waves.
+    expect(engine.calls, [
+      'stopExercise',
+      'resetFace',
+      'setExpression happy 1.00',
+      'playGesture wave',
+    ]);
+    await tester.pump(MascotTalkController.praiseTime);
+    await tester.pump(MascotCorner.calmDelay);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('closing the bubble ends the exercise and shrinks the mascot', (
+    tester,
+  ) async {
+    final engines = <FakeMascotEngine>[];
+    await tester.pumpAtSize(_app(engines: engines), TestScreenSizes.desktop);
+    final engine = engines.single;
+    await tester.tap(_hamster);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(MascotBubble.replyKey(MascotReply.accept)));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSize(_hamster),
+      MascotCorner.exerciseSizeFor(ScreenType.desktop),
+    );
+    engine.calls.clear();
+
+    await tester.tap(find.byKey(MascotBubble.closeKey));
+    await tester.pumpAndSettle();
+    expect(_bubble, findsNothing);
+    expect(engine.calls, ['stopExercise', 'playGesture nod']);
+    expect(tester.getSize(_hamster), MascotCorner.sizeFor(ScreenType.desktop));
+    // A tap says hello again.
+    await tester.tap(_hamster);
+    await tester.pumpAndSettle();
+    expect(find.text(MascotLines.greeting.message), findsOneWidget);
+    await tester.pump(MascotCorner.calmDelay);
+  });
+
+  testWidgets('an exercise accepted while the character loads starts later', (
+    tester,
+  ) async {
+    final engines = <FakeMascotEngine>[];
+    final loaded = Completer<void>();
+    await tester.pumpAtSize(
+      _app(engines: engines, loading: loaded.future),
+      TestScreenSizes.phone,
+    );
+    final engine = engines.single;
+    _talk(tester)
+      ..tapMascot()
+      ..reply(MascotReply.accept);
+    await tester.pump();
+    expect(find.text('팔 벌려 뛰기'), findsOneWidget);
+    expect(engine.calls, isNot(contains('playExercise jumpingJacks')));
+
+    loaded.complete();
+    await tester.pumpAndSettle();
+    expect(engine.calls, contains('playExercise jumpingJacks'));
+    // Nothing of the greeting it missed is played on top.
+    expect(engine.calls, isNot(contains('playGesture wave')));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('every exercise can be shown beside the mascot on a phone', (
+    tester,
+  ) async {
+    final engines = <FakeMascotEngine>[];
+    await tester.pumpAtSize(_app(engines: engines), TestScreenSizes.phone);
+    await tester.tap(_hamster);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(MascotBubble.replyKey(MascotReply.accept)));
+    await tester.pumpAndSettle();
+    final seen = <String>{};
+    // With the first of the rest picked each time, 다른 거 goes back and
+    // forth between two; the lines test covers the other guides' size.
+    for (var step = 0; step < 3; step++) {
+      for (final exercise in MascotExercise.values) {
+        if (find.text(exercise.label).evaluate().isNotEmpty) {
+          seen.add(exercise.label);
+        }
+      }
+      expect(tester.takeException(), isNull);
+      final bubble = tester.getRect(_bubble);
+      expect(bubble.top, greaterThan(0));
+      expect(
+        bubble.right,
+        lessThanOrEqualTo(
+          TestScreenSizes.phone.width - MascotCorner.margin + 0.01,
+        ),
+      );
+      await tester.tap(find.byKey(MascotBubble.replyKey(MascotReply.another)));
+      await tester.pumpAndSettle();
+    }
+    expect(seen, {'팔 벌려 뛰기', '기지개'});
+  });
 
   testWidgets('그만 보기 takes the mascot away and remembers it', (tester) async {
     final engines = <FakeMascotEngine>[];
@@ -281,43 +459,42 @@ void main() {
     expect(engines.last.disposed, isFalse);
   });
 
-  testWidgets(
-    'lets the character go while another page covers the screen',
-    (tester) async {
-      final engines = <FakeMascotEngine>[];
-      await tester.pumpAtSize(_app(engines: engines), TestScreenSizes.phone);
-      await tester.tap(_hamster);
-      await tester.pumpAndSettle();
-      expect(_bubble, findsOneWidget);
+  testWidgets('lets the character go while another page covers the screen', (
+    tester,
+  ) async {
+    final engines = <FakeMascotEngine>[];
+    await tester.pumpAtSize(_app(engines: engines), TestScreenSizes.phone);
+    await tester.tap(_hamster);
+    await tester.pumpAndSettle();
+    expect(_bubble, findsOneWidget);
 
-      await tester.tap(find.byKey(_openPageKey));
-      await tester.pumpAndSettle();
-      expect(find.text('다른 화면'), findsOneWidget);
-      // Only one character is alive at a time, and this one is not drawn.
-      expect(engines.single.disposed, isTrue);
-      expect(
-        ProviderScope.containerOf(
-          tester.element(find.text('다른 화면')),
-        ).read(mascotTalkProvider).speech,
-        isNull,
-      );
+    await tester.tap(find.byKey(_openPageKey));
+    await tester.pumpAndSettle();
+    expect(find.text('다른 화면'), findsOneWidget);
+    // Only one character is alive at a time, and this one is not drawn.
+    expect(engines.single.disposed, isTrue);
+    expect(
+      ProviderScope.containerOf(
+        tester.element(find.text('다른 화면')),
+      ).read(mascotTalkProvider).speech,
+      isNull,
+    );
 
-      // Nothing is said while no mascot is on screen.
-      _talk(tester).notifyFinished(MascotTrigger.quizFinished);
-      await tester.pump();
-      expect(_bubble, findsNothing);
+    // Nothing is said while no mascot is on screen.
+    _talk(tester).notifyFinished(MascotTrigger.quizFinished);
+    await tester.pump();
+    expect(_bubble, findsNothing);
 
-      // Back on the screen: a new character, and it says what waited.
-      Navigator.of(tester.element(find.text('다른 화면'))).pop();
-      await tester.pumpAndSettle();
-      expect(engines, hasLength(2));
-      expect(engines.last.disposed, isFalse);
-      expect(_hamster, findsOneWidget);
-      expect(find.textContaining('퀴즈 끝!'), findsOneWidget);
+    // Back on the screen: a new character, and it says what waited.
+    Navigator.of(tester.element(find.text('다른 화면'))).pop();
+    await tester.pumpAndSettle();
+    expect(engines, hasLength(2));
+    expect(engines.last.disposed, isFalse);
+    expect(_hamster, findsOneWidget);
+    expect(find.textContaining('퀴즈 끝!'), findsOneWidget);
 
-      await tester.pump(MascotCorner.calmDelay);
-    },
-  );
+    await tester.pump(MascotCorner.calmDelay);
+  });
 
   testWidgets('stays while only a dialog is on top', (tester) async {
     final engines = <FakeMascotEngine>[];

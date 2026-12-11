@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_exercise.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_expression.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_framing.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_gesture.dart';
@@ -51,6 +52,19 @@ void main() {
     });
   });
 
+  group('MascotExercise', () {
+    test('keys and names are unique, and each is done at least twice', () {
+      final keys = MascotExercise.values.map((e) => e.key).toSet();
+      final labels = MascotExercise.values.map((e) => e.label).toSet();
+      expect(keys, hasLength(MascotExercise.values.length));
+      expect(labels, hasLength(MascotExercise.values.length));
+      for (final exercise in MascotExercise.values) {
+        expect(exercise.reps, greaterThanOrEqualTo(2), reason: exercise.name);
+        expect(exercise.amount, isNotEmpty, reason: exercise.name);
+      }
+    });
+  });
+
   group('morph groups', () {
     test('names are sorted by face part and get a short label', () {
       expect(mascotMorphGroupOf('browDownLeft'), MascotMorphGroup.brow);
@@ -98,6 +112,7 @@ void main() {
   group('web files', () {
     final script = File('web/${MascotModel.scriptPath}');
     final hamster = File('web/mascot/hamster.js');
+    final exercises = File('web/mascot/exercises.js');
 
     test('the script and the hamster it draws exist under web/', () {
       expect(script.existsSync(), isTrue);
@@ -149,6 +164,57 @@ void main() {
       }
       for (final framing in MascotFraming.values) {
         expect(source, contains("'${framing.key}'"), reason: framing.key);
+      }
+    });
+
+    test('exercises.js has every exercise, done as often as Dart says', () {
+      expect(exercises.existsSync(), isTrue);
+      expect(script.readAsStringSync(), contains("from './exercises.js'"));
+      // `  jumpingJacks: {` followed by `    reps: 10,`.
+      final found = {
+        for (final match in RegExp(
+          r'^  (\w+): \{\n    reps: (\d+),$',
+          multiLine: true,
+        ).allMatches(exercises.readAsStringSync()))
+          match.group(1)!: int.parse(match.group(2)!),
+      };
+      expect(found, {
+        for (final exercise in MascotExercise.values)
+          exercise.key: exercise.reps,
+      });
+    });
+
+    test('every face control and joint an exercise moves exists', () {
+      final source = exercises.readAsStringSync();
+      final hamsterSource = hamster.readAsStringSync();
+      final morphs = RegExp(
+        r"body\.morph\(\s*[`']([A-Za-z]+)(\$\{side\})?[`']",
+      ).allMatches(source);
+      expect(morphs, isNotEmpty);
+      for (final match in morphs) {
+        final names =
+            match.group(2) == null
+                ? [match.group(1)!]
+                : ['${match.group(1)}Left', '${match.group(1)}Right'];
+        for (final name in names) {
+          expect(hamsterSource, contains("  '$name',"), reason: name);
+        }
+      }
+      final joints = RegExp(
+        r"body\.(?:add|aim|shift)\(\s*'(\w+)'",
+      ).allMatches(source);
+      expect(joints, isNotEmpty);
+      for (final match in joints) {
+        final name = match.group(1)!;
+        // Arms, shoulders and feet are made in a loop over both sides.
+        final base = name.replaceFirst(RegExp('^(left|right)'), '');
+        expect(
+          hamsterSource.contains("_joint('$name'") ||
+              hamsterSource.contains('}$base`') ||
+              hamsterSource.contains("'left$base'"),
+          isTrue,
+          reason: name,
+        );
       }
     });
 

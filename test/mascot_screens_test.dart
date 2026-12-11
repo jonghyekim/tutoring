@@ -234,9 +234,7 @@ void main() {
       expect(_hamster, findsNothing);
       expect(
         withMascot - scrollEnd(tester),
-        moreOrLessEquals(
-          MascotCorner.reservedHeight(ScreenType.mobile),
-        ),
+        moreOrLessEquals(MascotCorner.reservedHeight(ScreenType.mobile)),
       );
     });
   });
@@ -306,14 +304,17 @@ void main() {
       }
     }
 
-    testWidgets('할래 on the result screen goes on to the stretch', (
+    testWidgets('할래 on the result screen goes on to an exercise', (
       tester,
     ) async {
       await tester.pumpAtSize(quiz(), TestScreenSizes.phone);
       await finish(tester);
       await tester.tap(find.text('할래'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('기지개 한 번 쭉 켜고 와'), findsOneWidget);
+      expect(find.text('팔 벌려 뛰기'), findsOneWidget);
+      expect(find.textContaining('날 따라 해 봐!'), findsOneWidget);
+      expect(find.text('다 했어'), findsOneWidget);
+      expect(find.text('다른 거'), findsOneWidget);
       expect(find.text('퀴즈를 완료했어요.'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pump(MascotCorner.calmDelay);
@@ -341,10 +342,7 @@ void main() {
     Widget review() => buildSignedInApp(
       home: const ReviewSessionScreen(
         classId: 'class-1',
-        reviewIds: [
-          'class-1_quiz-1_question-1',
-          'class-1_quiz-1_question-2',
-        ],
+        reviewIds: ['class-1_quiz-1_question-1', 'class-1_quiz-1_question-2'],
       ),
       user: tuteeUser,
       reviews: FakeReviewRepository(sampleReviews()),

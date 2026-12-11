@@ -3,6 +3,7 @@ import 'dart:js_interop';
 
 import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
 import 'package:flutter/widgets.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_exercise.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_framing.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_gesture.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_stats.dart';
@@ -34,12 +35,19 @@ extension type _MascotHandle._(JSObject _) implements JSObject {
   external JSArray<JSString> expressionNames();
   external JSArray<JSString> morphNames();
   external JSArray<JSString> gestureNames();
+  external JSArray<JSString> exerciseNames();
   external void setExpression(String name, double value);
   external void setMorph(String name, double value);
   external void resetFace();
   external void setLook(double x, double y);
   external void releaseLook();
   external bool playGesture(String name);
+  external bool playExercise(
+    String name,
+    JSFunction onCount,
+    JSFunction onDone,
+  );
+  external void stopExercise();
   external void setFraming(String framing);
   external void setMaxFps(int fps);
   external _JsStats getStats();
@@ -134,6 +142,7 @@ class WebMascotEngine implements MascotEngine {
             expressions: _strings(handle.expressionNames()),
             morphs: _strings(handle.morphNames()),
             gestures: _strings(handle.gestureNames()),
+            exercises: _strings(handle.exerciseNames()),
           ),
         );
       }
@@ -162,6 +171,20 @@ class WebMascotEngine implements MascotEngine {
 
   @override
   void playGesture(MascotGesture gesture) => _handle?.playGesture(gesture.key);
+
+  @override
+  void playExercise(
+    MascotExercise exercise, {
+    void Function(int count)? onCount,
+    void Function()? onDone,
+  }) {
+    void counted(JSNumber count) => onCount?.call(count.toDartInt);
+    void done() => onDone?.call();
+    _handle?.playExercise(exercise.key, counted.toJS, done.toJS);
+  }
+
+  @override
+  void stopExercise() => _handle?.stopExercise();
 
   @override
   void setFraming(MascotFraming framing) {

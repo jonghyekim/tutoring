@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tutoring/features/mascot/domain/entities/mascot_exercise.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_moment.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_speech.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_trigger.dart';
@@ -15,6 +16,7 @@ class MascotTalkState {
     this.chatty = true,
     this.speech,
     this.moment,
+    this.exercise,
     this.reaction,
     this.reactionCount = 0,
   });
@@ -32,6 +34,10 @@ class MascotTalkState {
   /// The moment an open remark is about; null for a suggestion.
   final MascotMoment? moment;
 
+  /// The exercise the mascot shows while its bubble asks to be followed;
+  /// null at any other time.
+  final MascotExercise? exercise;
+
   /// The mascot's last reaction. [reactionCount] goes up with every new
   /// one, so the same reaction twice in a row is still seen as new.
   final MascotReaction? reaction;
@@ -45,13 +51,18 @@ class MascotTalkState {
 ///
 /// It talks in two ways.
 ///
-/// A **suggestion** (take a stretch) has buttons and stays until it is
+/// A **suggestion** (take a break) has buttons and stays until it is
 /// answered. It is made only where a mascot stands (a "host", see
 /// `MascotCorner`). A finished quiz waits up to [finishedWait] for one; long
 /// use is checked again on every input, so it is told as soon as the
 /// learner reaches a screen with the mascot. After any suggestion the
 /// mascot suggests nothing for [quietTime] and the long-use count starts
 /// again.
+///
+/// A learner who takes the break gets an **exercise** to follow: the mascot
+/// shows one picked at random ([MascotTalkState.exercise]) and its bubble
+/// stays until the learner says "다 했어", asks for another one or closes it.
+/// The same exercise is not shown twice in a row.
 ///
 /// A **remark** is one short line that closes itself after [remarkTime].
 /// `RemarkBook` says how often one may be made. On home the mascot remarks
@@ -118,6 +129,9 @@ class MascotTalkController extends StateNotifier<MascotTalkState> {
   ({MascotTrigger trigger, DateTime at})? _waiting;
   Timer? _closeTimer;
 
+  /// The exercise shown last, so the next one is another.
+  MascotExercise? _lastExercise;
+
   DateTime? _homeSince;
   bool _welcomed = false;
   MascotAudience? _audience;
@@ -160,6 +174,7 @@ class MascotTalkController extends StateNotifier<MascotTalkState> {
     _welcomed = false;
     _audience = null;
     _deadline = null;
+    _lastExercise = null;
     _close();
     _book.reset();
   }
@@ -280,13 +295,30 @@ class MascotTalkController extends StateNotifier<MascotTalkState> {
         final now = _clock();
         _invitedAt = now;
         usage.restart(now);
-        _say(MascotLines.stretching, MascotReaction.cheer);
+        _showExercise();
       case MascotReply.decline:
         _close(reaction: MascotReaction.nod);
       case MascotReply.done:
         _say(MascotLines.praise, MascotReaction.praise);
         _closeTimer = Timer(praiseTime, _close);
+      case MascotReply.another:
+        if (state.exercise != null) _showExercise();
     }
+  }
+
+  /// Picks an exercise other than the last one and has the mascot show it.
+  void _showExercise() {
+    final choices = [
+      for (final exercise in MascotExercise.values)
+        if (exercise != _lastExercise) exercise,
+    ];
+    final exercise = choices[_roll(choices.length)];
+    _lastExercise = exercise;
+    _say(
+      MascotLines.exercise(exercise),
+      MascotReaction.follow,
+      exercise: exercise,
+    );
   }
 
   /// The bubble's close button, or a tap on a remark.
@@ -331,6 +363,7 @@ class MascotTalkController extends StateNotifier<MascotTalkState> {
       chatty: chatty,
       speech: state.speech,
       moment: state.moment,
+      exercise: state.exercise,
       reaction: state.reaction,
       reactionCount: state.reactionCount,
     );
@@ -477,6 +510,7 @@ class MascotTalkController extends StateNotifier<MascotTalkState> {
     MascotSpeech speech,
     MascotReaction reaction, {
     MascotMoment? moment,
+    MascotExercise? exercise,
   }) {
     _closeTimer?.cancel();
     state = MascotTalkState(
@@ -484,6 +518,7 @@ class MascotTalkController extends StateNotifier<MascotTalkState> {
       chatty: state.chatty,
       speech: speech,
       moment: moment,
+      exercise: exercise,
       reaction: reaction,
       reactionCount: state.reactionCount + 1,
     );

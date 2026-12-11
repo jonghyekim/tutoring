@@ -6,8 +6,9 @@ import 'package:tutoring/features/mascot/domain/entities/mascot_speech.dart';
 /// points at the mascot standing beside it.
 ///
 /// It is as wide as its text needs, up to the width it is given. From top to
-/// bottom it shows the [MascotSpeech.title] (a stretch's name), the message,
-/// the small-print note, then the buttons and "그만 보기" on one wrapping
+/// bottom it shows the [MascotSpeech.title] (an exercise's name), the
+/// message, the small-print note, how far the mascot has got with the
+/// exercise ([progress]), then the buttons and "그만 보기" on one wrapping
 /// row. The close button sits in the top right corner.
 ///
 /// A remark ([MascotSpeech.isRemark]) is only its line in a smaller card: no
@@ -19,6 +20,8 @@ class MascotBubble extends StatelessWidget {
     required this.onReply,
     required this.onClose,
     this.onStop,
+    this.progress,
+    this.progressHint,
     this.tailFromBottom = 56,
   });
 
@@ -29,11 +32,18 @@ class MascotBubble extends StatelessWidget {
   /// "그만 보기". Shown only when the speech offers it.
   final VoidCallback? onStop;
 
+  /// How far the mascot has got with the exercise it shows, such as
+  /// "3 / 10"; null when it shows none. [progressHint] stands beside it in
+  /// small print and says how much there is to do, such as "양쪽 5초씩".
+  final String? progress;
+  final String? progressHint;
+
   /// How far above the bubble's bottom edge the tail points. Kept inside
   /// the bubble's straight left edge when the bubble is short.
   final double tailFromBottom;
 
   static const closeKey = Key('mascot-bubble-close');
+  static const progressKey = Key('mascot-bubble-progress');
   static const remarkKey = Key('mascot-bubble-remark');
   static const stopKey = Key('mascot-bubble-stop');
   static Key replyKey(MascotReply reply) =>
@@ -44,6 +54,7 @@ class MascotBubble extends StatelessWidget {
 
   static const _tailWidth = 9.0;
   static const _radius = 16.0;
+  static const _closeRoom = 26.0;
 
   static const _messageStyle = TextStyle(
     color: AppColors.homeInk,
@@ -63,6 +74,8 @@ class MascotBubble extends StatelessWidget {
     }
     final title = speech.title;
     final note = speech.note;
+    final progress = this.progress;
+    final progressHint = this.progressHint;
     final showStop = speech.offersStop && onStop != null;
     final hasButtons = speech.actions.isNotEmpty || showStop;
 
@@ -85,29 +98,29 @@ class MascotBubble extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Room for the close button beside the first lines.
-                    Padding(
-                      padding: const EdgeInsets.only(right: 26),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (title != null) ...[
-                            Text(
-                              title,
-                              style: const TextStyle(
-                                color: AppColors.homeBrown,
-                                fontSize: 15,
-                                height: 1.4,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                          ],
-                          Text(speech.message, style: _messageStyle),
-                        ],
+                    // Room for the close button beside the first line: the
+                    // title when there is one, so that the message below it
+                    // has the whole width; else the message.
+                    if (title != null) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(right: _closeRoom),
+                        child: Text(
+                          title,
+                          style: const TextStyle(
+                            color: AppColors.homeBrown,
+                            fontSize: 15,
+                            height: 1.4,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 2),
+                      Text(speech.message, style: _messageStyle),
+                    ] else
+                      Padding(
+                        padding: const EdgeInsets.only(right: _closeRoom),
+                        child: Text(speech.message, style: _messageStyle),
+                      ),
                     if (note != null) ...[
                       const SizedBox(height: 4),
                       Text(
@@ -117,6 +130,45 @@ class MascotBubble extends StatelessWidget {
                           fontSize: 12,
                           height: 1.4,
                         ),
+                      ),
+                    ],
+                    if (progress != null) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.homeSage,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              progress,
+                              key: progressKey,
+                              style: const TextStyle(
+                                color: AppColors.homeInk,
+                                fontSize: 14,
+                                height: 1.4,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ),
+                          if (progressHint != null)
+                            Text(
+                              progressHint,
+                              style: const TextStyle(
+                                color: AppColors.homeMuted,
+                                fontSize: 12.5,
+                                height: 1.4,
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                     if (hasButtons) ...[
@@ -225,7 +277,11 @@ class _RemarkBubble extends StatelessWidget {
 }
 
 class _ReplyButton extends StatelessWidget {
-  const _ReplyButton({super.key, required this.action, required this.onPressed});
+  const _ReplyButton({
+    super.key,
+    required this.action,
+    required this.onPressed,
+  });
 
   final MascotSpeechAction action;
   final VoidCallback onPressed;
@@ -234,7 +290,10 @@ class _ReplyButton extends StatelessWidget {
     borderRadius: BorderRadius.all(Radius.circular(12)),
   );
   static const _padding = EdgeInsets.symmetric(horizontal: 16);
-  static const _textStyle = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+  static const _textStyle = TextStyle(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+  );
 
   @override
   Widget build(BuildContext context) {
