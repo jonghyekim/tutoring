@@ -16,6 +16,8 @@ class StudyTogetherRegisterScreen extends ConsumerWidget {
     return AdaptiveAuthFrame(
       child: RegisterScreen(
         showAuthActionSwitch: false,
+        // 기본 헤더 높이(150)로는 뒤로가기·제목·안내문이 3px 넘쳐서 넉넉히 잡는다.
+        headerMaxExtent: 180,
         actions: [
           AuthStateChangeAction((context, state) {
             if (state is UserCreated || state is SignedIn) {

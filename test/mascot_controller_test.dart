@@ -214,8 +214,8 @@ void main() {
     expect(controller.isReady, isFalse);
   });
 
-  test('without web the character is unsupported from the start', () async {
-    // This is the engine the tests and the mobile apps really get.
+  test('on a computer the character is unsupported from the start', () async {
+    // This is the engine the tests and the desktop apps really get.
     final controller = MascotController(createMascotEngine());
     addTearDown(controller.dispose);
     expect(controller.engine, isA<UnsupportedMascotEngine>());

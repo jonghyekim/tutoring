@@ -106,6 +106,8 @@ flutter:
     - assets/images/classes/
     - assets/images/onboarding/
     - assets/excalidraw/
+    # 모바일 앱에서 마스코트를 그리는 페이지 (tool/build_mascot_bundle.mjs 로 만든다).
+    - assets/mascot/
     - assets/excalidraw/assets/
 
   # To add assets to your application, add an assets section, like this:

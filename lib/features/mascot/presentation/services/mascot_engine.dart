@@ -4,7 +4,7 @@ import 'package:tutoring/features/mascot/domain/entities/mascot_framing.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_gesture.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_stats.dart';
 
-import 'mascot_engine_stub.dart'
+import 'mascot_engine_native.dart'
     if (dart.library.js_interop) 'mascot_engine_web.dart'
     as platform;
 
@@ -43,8 +43,9 @@ class MascotLoadException implements Exception {
 
 /// Draws one character and moves it.
 ///
-/// On web this is Three.js behind `web/mascot/mascot.js`. On other
-/// platforms [isSupported] is false and every call does nothing.
+/// On web this is Three.js behind `web/mascot/mascot.js`. The iOS and
+/// Android apps show the same character in a WebView. Anywhere else
+/// [isSupported] is false and every call does nothing.
 abstract class MascotEngine {
   /// False where the character cannot be drawn.
   bool get isSupported;

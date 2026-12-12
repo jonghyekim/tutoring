@@ -6,8 +6,8 @@ import 'mascot_prefs_stub.dart'
 /// ("그만 보기") and whether it makes short remarks ("햄스터 한마디").
 ///
 /// On web the choices are kept in the browser (localStorage), so they stay
-/// after a reload and belong to that browser, not to the account. Where
-/// the mascot is not drawn anyway they live only in memory.
+/// after a reload and belong to that browser, not to the account. In the
+/// mobile apps they live only in memory: closing the app forgets them.
 abstract class MascotPrefs {
   bool get hidden;
   set hidden(bool value);

@@ -51,8 +51,8 @@ import 'package:tutoring/features/mascot/presentation/widgets/mascot_view.dart';
 /// )
 /// ```
 ///
-/// It draws nothing where the character cannot be drawn (anything but web)
-/// and after the user chose "그만 보기". When another page covers its screen
+/// It draws nothing where the character cannot be drawn (desktop apps) and
+/// after the user chose "그만 보기". When another page covers its screen
 /// it lets the character go, so only one is alive at a time, and brings it
 /// back when the screen shows again.
 class MascotCorner extends ConsumerStatefulWidget {

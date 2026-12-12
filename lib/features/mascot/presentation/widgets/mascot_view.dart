@@ -5,9 +5,9 @@ import 'package:tutoring/features/mascot/presentation/controllers/mascot_control
 
 /// The character of [controller], filling the space it is given.
 ///
-/// While the character's script downloads it shows a spinner; where the
-/// character cannot be drawn (anything but web) or loading failed it shows
-/// a short notice instead.
+/// While the character's script loads it shows a spinner; where the
+/// character cannot be drawn (desktop apps) or loading failed it shows a
+/// short notice instead.
 ///
 /// With [compact] it shows the character or nothing: no spinner and no
 /// notice, for a small character in a corner of a screen.
@@ -39,13 +39,13 @@ class MascotView extends StatelessWidget {
             return const _Notice(
               key: unsupportedKey,
               icon: Icons.desktop_windows_outlined,
-              text: '캐릭터는 웹 브라우저에서만 볼 수 있어요.',
+              text: '이 기기에서는 캐릭터를 볼 수 없어요.',
             );
           case MascotStatus.failed:
             return const _Notice(
               key: failedKey,
               icon: Icons.error_outline,
-              text: '캐릭터를 불러오지 못했어요.\n페이지를 새로 고쳐 주세요.',
+              text: '캐릭터를 불러오지 못했어요.\n화면을 다시 열어 주세요.',
             );
           case MascotStatus.loading:
           case MascotStatus.ready:

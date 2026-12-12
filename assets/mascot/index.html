@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+  <!--
+    모바일 앱(iOS / Android)에서 마스코트 햄스터를 그리는 페이지.
+    앱이 WebView 로 이 파일을 열고, 아래 mascotBridge 의 함수를 불러서 움직인다.
+    (lib/features/mascot/presentation/services/mascot_engine_webview.dart)
+
+    mascot.bundle.js 는 web/mascot/ 의 파일들을 하나로 묶어 만든 파일이다.
+    직접 고치지 말고 `node tool/build_mascot_bundle.mjs` 로 다시 만든다.
+  -->
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <title>마스코트</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        /* 햄스터 뒤로 앱 화면이 비쳐 보여야 한다. */
+        background: transparent;
+      }
+      #stage {
+        position: fixed;
+        inset: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script src="mascot.bundle.js"></script>
+    <script>
+      (function () {
+        'use strict';
+
+        // 앱이 넣어 주는 통로(MascotBridge)로 앱에 알린다. 글자만 보낼 수 있다.
+        function post(message) {
+          var channel = window.MascotBridge;
+          if (channel) channel.postMessage(JSON.stringify(message));
+        }
+
+        function describe(error) {
+          return error && error.message ? error.message : String(error);
+        }
+
+        var handle = null;
+        var mounted = false;
+
+        window.mascotBridge = {
+          // 햄스터를 띄운다. 끝나면 ready, 못 띄우면 failed 를 보낸다.
+          mount: function (options) {
+            if (mounted) return;
+            mounted = true;
+            window.MascotBundle.mountMascot(document.getElementById('stage'), options).then(
+              function (result) {
+                handle = result;
+                post({
+                  type: 'ready',
+                  expressions: handle.expressionNames(),
+                  morphs: handle.morphNames(),
+                  gestures: handle.gestureNames(),
+                  exercises: handle.exerciseNames(),
+                });
+              },
+              function (error) {
+                post({ type: 'failed', message: describe(error) });
+              },
+            );
+          },
+
+          // mountMascot 이 돌려준 함수 하나를 부른다. 예: call('setMaxFps', [30])
+          call: function (name, args) {
+            if (handle) handle[name].apply(handle, args || []);
+          },
+
+          // 따라하기 동작을 보여준다. run 은 앱이 붙인 번호로, 몇 번째 동작의
+          // 소식인지 앱이 구분하는 데 쓴다.
+          playExercise: function (name, run) {
+            if (!handle) return;
+            handle.playExercise(
+              name,
+              function (count) {
+                post({ type: 'count', run: run, count: count });
+              },
+              function () {
+                post({ type: 'done', run: run });
+              },
+            );
+          },
+
+          // 지금 얼마나 무거운지 앱에 보낸다.
+          stats: function () {
+            if (handle) post({ type: 'stats', stats: handle.getStats() });
+          },
+
+          dispose: function () {
+            if (handle) handle.dispose();
+            handle = null;
+          },
+        };
+
+        if (window.MascotBundle) {
+          post({ type: 'loaded' });
+        } else {
+          post({ type: 'failed', message: 'mascot.bundle.js 를 불러오지 못했어요.' });
+        }
+      })();
+    </script>
+  </body>
+</html>

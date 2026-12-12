@@ -22,7 +22,40 @@
 처음 보여줄 때 `mascot.js` 를 불러오므로, 캐릭터가 없는 화면에서는 이 파일들을
 내려받지 않는다.
 
-캐릭터는 웹에서만 나온다. 모바일 앱에서는 안내 문구만 보인다.
+## 모바일 앱에서는
+
+iOS / Android 앱에는 브라우저가 없어서, 앱 안에 작은 웹 화면(WebView)을 띄우고
+거기에 같은 햄스터를 그린다. 햄스터 코드는 웹과 똑같은 이 폴더의 파일이다.
+
+| 파일 | 내용 |
+|---|---|
+| `assets/mascot/index.html` | WebView 가 여는 페이지. 앱과 햄스터 사이에서 말을 전한다. |
+| `assets/mascot/mascot.bundle.js` | 이 폴더의 파일들을 하나로 묶은 것. **직접 고치지 않는다.** |
+| `assets/mascot/THREE_LICENSE.txt` | 묶음 안에 든 Three.js 의 라이선스. 지우면 안 된다. |
+| `tool/build_mascot_bundle.mjs` | 묶음 파일을 만드는 스크립트. |
+
+웹은 `mascot.js`, `hamster.js`, Three.js 를 따로따로 불러오지만, 앱 안의 WebView 는
+그렇게 불러오지 못한다. 그래서 오픈소스 묶음 도구
+[esbuild](https://github.com/evanw/esbuild) (MIT)로 한 파일로 만들어 둔다.
+
+**이 폴더의 `.js` 파일을 고쳤으면 묶음을 다시 만들어야 한다.** 프로젝트 폴더에서:
+
+```
+node tool/build_mascot_bundle.mjs
+```
+
+안 만들면 모바일 앱의 햄스터만 옛날 모습으로 남는다. 잊어버려도
+`test/mascot_bundle_test.dart` 가 실패해서 알려 준다.
+
+Flutter 쪽은 `lib/features/mascot/presentation/services/mascot_engine_webview.dart`
+이다. 앱은 페이지의 `mascotBridge` 함수를 부르고, 페이지는 `MascotBridge` 통로로
+앱에 소식(준비됨, 동작 횟수 등)을 보낸다.
+
+웹과 다른 점:
+
+- 눈이 포인터를 따라가지 않는다 (앱에서는 터치가 햄스터 페이지까지 가지 않는다).
+- "그만 보기"와 "햄스터 한마디" 설정이 앱을 껐다 켜면 처음으로 돌아간다.
+- 데스크톱 앱(macOS, Windows, Linux)에서는 햄스터가 나오지 않는다.
 
 ## 바깥에서 쓰는 방법
 
@@ -77,3 +110,5 @@ npm install three
 
 - `node_modules/three/build/three.module.js`, `three.core.js` → `vendor/three/build/`
 - `node_modules/three/LICENSE` → `vendor/three/LICENSE`
+
+그다음 `node tool/build_mascot_bundle.mjs` 로 모바일 앱용 묶음도 다시 만든다.

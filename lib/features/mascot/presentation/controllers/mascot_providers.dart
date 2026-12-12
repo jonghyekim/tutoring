@@ -11,7 +11,8 @@ final mascotEngineFactoryProvider = Provider<MascotEngineFactory>(
   (_) => createMascotEngine,
 );
 
-/// Whether the character can be drawn here (web only).
+/// Whether the character can be drawn here (web, and the iOS and Android
+/// apps).
 final mascotSupportedProvider = Provider<bool>(
   (ref) => ref.watch(mascotEngineFactoryProvider)().isSupported,
 );

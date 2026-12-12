@@ -149,7 +149,7 @@ class _MyBody extends ConsumerWidget {
                 enabled: !busy,
                 onTap: () => _sendPasswordReset(context, ref, email),
               ),
-            // Only where the mascot can be drawn (web).
+            // Only where the mascot can be drawn (web and the mobile apps).
             if (ref.watch(mascotSupportedProvider))
               _SettingTile(
                 icon: Icons.pets_outlined,

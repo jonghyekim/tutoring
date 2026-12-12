@@ -272,11 +272,11 @@ void main() {
   });
 
   testAtScreenSizes(
-    'without web it says so and the controls are off',
+    'where it cannot be drawn it says so and the controls are off',
     () => _lab(FakeMascotEngine(isSupported: false)),
     verify: (tester, size) async {
       expect(find.byKey(MascotView.unsupportedKey), findsOneWidget);
-      expect(find.text('캐릭터는 웹 브라우저에서만 볼 수 있어요.'), findsOneWidget);
+      expect(find.text('이 기기에서는 캐릭터를 볼 수 없어요.'), findsOneWidget);
       expect(find.byKey(FakeMascotEngine.viewKey), findsNothing);
       expect(
         tester

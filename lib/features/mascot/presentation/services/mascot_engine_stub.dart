@@ -5,11 +5,8 @@ import 'package:tutoring/features/mascot/domain/entities/mascot_gesture.dart';
 import 'package:tutoring/features/mascot/domain/entities/mascot_stats.dart';
 import 'package:tutoring/features/mascot/presentation/services/mascot_engine.dart';
 
-MascotEngine createPlatformMascotEngine({required MascotFraming framing}) =>
-    const UnsupportedMascotEngine();
-
-/// Engine for platforms without the web character (mobile and desktop
-/// apps, and tests). Shows nothing and ignores every call.
+/// Engine for where the character cannot be drawn (desktop apps, and
+/// tests). Shows nothing and ignores every call.
 class UnsupportedMascotEngine implements MascotEngine {
   const UnsupportedMascotEngine();
 
